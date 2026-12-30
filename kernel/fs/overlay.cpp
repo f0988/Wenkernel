@@ -76,15 +76,6 @@ void copy_name(char* dst, const char* src) {
     dst[i] = '\0';
 }
 
-unsigned long long name_key(const char* name) {
-    unsigned long long h = 1469598103934665603ull;
-    for (unsigned i = 0; name != nullptr && name[i] != '\0'; i++) {
-        h ^= static_cast<unsigned char>(name[i]);
-        h *= 1099511628211ull;
-    }
-    return h;
-}
-
 OvlSb* ovl(wenkernel_vfs_superblock* sb) {
     if (sb == nullptr) return nullptr;
     return static_cast<OvlSb*>(sb->fs_data);
