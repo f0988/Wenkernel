@@ -1,0 +1,3 @@
+# cbindgen 生成物：原生 SDK 头
+include/native/*.h
+include/native/*.hpp

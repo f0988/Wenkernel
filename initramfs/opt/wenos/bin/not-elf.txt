@@ -1,0 +1,2 @@
+This file is deliberately not an ELF image.
+WenOS must reject execve/bootstrap of it (rootfs-exec invalid-ELF case).

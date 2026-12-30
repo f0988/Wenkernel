@@ -1,0 +1,633 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+ # for wb ≥ 0.2.0
+
+[project]
+name = "wenkernel"
+version = "2.0.0"
+out_dir = "out"
+
+[build]
+profile = "debug"
+jobs = 0                # 0 = 按可用 CPU 自动选择
+cache = true
+state_dir = ".wbuild"
+cache_max_size = "8G"
+timings = false
+
+[compiler]
+cc = "gcc"
+cxx = "g++"
+asm = "nasm"
+ar = "ar"
+linker = "gcc"
+
+# ---------------------------------------------------------------------------
+# 工具链预设：musl 静态 PIE 验收程序（cc 与 linker 同时指向 musl-gcc）
+# ---------------------------------------------------------------------------
+[toolchain.musl]
+compiler = "musl-gcc"
+
+# ---------------------------------------------------------------------------
+# 内核汇编：nasm -f elf64，object 目标的 .o 自动进入下游链接输入
+# ---------------------------------------------------------------------------
+[target.wenkernel_boot]
+kind = "object"
+# 显式固定 NASM 输出格式：0.2.0 的默认格式随宿主变化（Windows 上是 win64），
+# 而内核只在 Linux/WSL 下链接 ELF64。
+asm_format = "elf64"
+sources = [
+    "arch/x86_64/boot/boot.asm",
+    "arch/x86_64/fpu/fpu_asm.asm",
+    "arch/x86_64/irq/isr.asm",
+    "arch/x86_64/mm/enter_user.asm",
+    "arch/x86_64/sched/switch.asm",
+    "arch/x86_64/syscall/syscall_entry.asm",
+]
+
+# ---------------------------------------------------------------------------
+# Vendored 压缩解码器（third_party/）
+#
+# zstd 1.5.7 (BSD-3-Clause)、xz-embedded (0BSD)、LZ4 1.10.0 (BSD-2-Clause)
+# 按上游源码编译成 object，再经 [target.wenkernel].links 进入最终链接。
+# 兼容层 third_party/compat 提供 freestanding 的 <stdlib.h>/<string.h>，
+# malloc/free 转发到 Rust 内核堆（wenkernel_kmalloc/wenkernel_kfree）。
+# 约束与已知不兼容见 docs/codecs.md。
+# ---------------------------------------------------------------------------
+[target.codec_libs]
+kind = "object"
+sources = [
+    "third_party/compat/codec_alloc.c",
+    "third_party/lz4/lz4.c",
+    "third_party/zstd/common/debug.c",
+    "third_party/zstd/common/entropy_common.c",
+    "third_party/zstd/common/error_private.c",
+    "third_party/zstd/common/fse_decompress.c",
+    "third_party/zstd/common/xxhash.c",
+    "third_party/zstd/common/zstd_common.c",
+    "third_party/zstd/decompress/huf_decompress.c",
+    "third_party/zstd/decompress/zstd_ddict.c",
+    "third_party/zstd/decompress/zstd_decompress.c",
+    "third_party/zstd/decompress/zstd_decompress_block.c",
+    "third_party/xz/xz_crc32.c",
+    "third_party/xz/xz_crc64.c",
+    "third_party/xz/xz_sha256.c",
+    "third_party/xz/xz_dec_stream.c",
+    "third_party/xz/xz_dec_lzma2.c",
+    "third_party/xz/xz_dec_bcj.c",
+]
+include = [
+    "third_party/compat",
+    "third_party/lz4",
+    "third_party/zstd",
+    "third_party/xz",
+]
+cflags = [
+    "-O2",
+    "-ffreestanding",
+    "-fno-stack-protector",
+    "-fno-builtin",
+    "-fno-omit-frame-pointer",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-mno-red-zone",
+    "-mgeneral-regs-only",
+    "-fno-pic",
+    "-fno-pie",
+    "-DNDEBUG",
+    "-DZSTD_DISABLE_ASM",
+    "-DZSTD_NO_INTRINSICS",
+    "-DZSTD_LEGACY_SUPPORT=0",
+]
+
+# ---------------------------------------------------------------------------
+# 内核主镜像
+#
+# 链接输入顺序由 WBuild 生成：本目标 objects -> links 中各目标的 link_inputs
+# -> ldflags。具名产物（`<target>:<文件名>`）里可链接的 .o/.a 会自动进入
+# 链接输入，所以 Rust 静态库以 `rust_lib:libwenkernel_sys.a` 的形式放在
+# links 末尾——所有目标文件都在它之前，满足 ld 单遍扫描的要求，不再需要
+# 把产物路径硬编码进 ldflags。
+# ---------------------------------------------------------------------------
+[target.wenkernel]
+kind = "exe"
+sources = [
+    "kernel",
+    "drivers",
+    "net",
+    "arch/x86_64/*/*.cpp",
+]
+include = ["."]
+cxx_std = "23"
+cflags = [
+    "-ffreestanding",
+    "-fno-stack-protector",
+    "-fno-builtin",
+    "-fno-omit-frame-pointer",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-mno-red-zone",
+    "-mgeneral-regs-only",
+    "-fno-pic",
+    "-fno-pie",
+]
+cxxflags = [
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-fno-threadsafe-statics",
+]
+ldflags = [
+    "-nostdlib",
+    "-static",
+    "-no-pie",
+    "-T", "arch/x86_64/boot/linker.ld",
+    "-z", "max-page-size=0x1000",
+]
+links = [
+    "wenkernel_boot",
+    "cbindgen_hdr",
+    "codec_libs",
+    "hello_blob:hello_ko.o",
+    "guardian_blob:guardian_ko.o",
+    "accel_blob:accel_ko.o",
+    "wrc_blob:wrc_ko.o",
+    "linux_hello_blob:linux_hello_ko.o",
+    "user_init_blob:init_elf.o",
+    "linux_elf_blob:linux_elf.o",
+    "smp_tramp_blob:smp_trampoline.o",
+    "initramfs_blob:initramfs.o",
+    "alpine_blob:alpine_boot.o",
+    "rust_lib:libwenkernel_sys.a",
+]
+output = "wenkernel"
+
+# ---------------------------------------------------------------------------
+# 生成物：原生 SDK 头（输出父目录由 WBuild 自动创建）
+# ---------------------------------------------------------------------------
+[target.cbindgen_hdr]
+kind = "custom"
+program = "cbindgen"
+args = ["--config", "cbindgen.toml", "--output", "include/native/wenkernel.h", "rust/wenkernel-sys"]
+inputs = ["cbindgen.toml", "Cargo.toml", "rust"]
+outputs = ["include/native/wenkernel.h"]
+
+# ---------------------------------------------------------------------------
+# Rust 静态库
+# ---------------------------------------------------------------------------
+[target.rust_lib]
+kind = "custom"
+program = "cargo"
+args = ["build", "--release", "--manifest-path", "Cargo.toml"]
+inputs = [
+    "Cargo.toml",
+    "Cargo.lock",
+    ".cargo/config.toml",
+    "rust",
+]
+outputs = ["target/x86_64-unknown-none/release/libwenkernel_sys.a"]
+
+# ---------------------------------------------------------------------------
+# 内核模块（ELF64 ET_REL）与 objcopy 嵌入对象
+#
+# WENKERNEL_NO_ACCEL 由 module.sh 读取（不进指纹：切换后需 --force）。
+# objcopy 用 workdir="out" 在输入文件所在目录执行，保证符号名为
+# _binary_<name>_start 而不是 _binary_out_<name>_start。
+# ---------------------------------------------------------------------------
+[target.hello_ko]
+kind = "custom"
+program = "bash"
+args = ["tools/wbuild/module.sh", "hello", "modules/hello.c"]
+inputs = [
+    "tools/wbuild/module.sh",
+    "modules",
+    "include",
+    # 模块会 include kernel/ net/ config/ arch/ 下的头（guardian.h、
+    # guardian_mod.h、wrc.h 等）。这些头改了必须重编 .ko，否则核心与
+    # 模块看到的结构体布局不一致（ops 表错位 = 跳到野指针）。
+    "kernel",
+    "net",
+    "config",
+    "arch",
+]
+outputs = ["out/hello.ko"]
+
+[target.hello_blob]
+kind = "custom"
+program = "objcopy"
+workdir = "out"
+args = ["-I", "binary", "-O", "elf64-x86-64", "hello.ko", "hello_ko.o"]
+inputs = ["out/hello.ko"]
+outputs = ["out/hello_ko.o"]
+links = ["hello_ko"]
+
+[target.guardian_ko]
+kind = "custom"
+program = "bash"
+args = ["tools/wbuild/module.sh", "guardian", "modules/guardian_mod.cpp"]
+inputs = [
+    "tools/wbuild/module.sh",
+    "modules",
+    "include",
+    # 模块会 include kernel/ net/ config/ arch/ 下的头（guardian.h、
+    # guardian_mod.h、wrc.h 等）。这些头改了必须重编 .ko，否则核心与
+    # 模块看到的结构体布局不一致（ops 表错位 = 跳到野指针）。
+    "kernel",
+    "net",
+    "config",
+    "arch",
+]
+outputs = ["out/guardian.ko"]
+
+[target.guardian_blob]
+kind = "custom"
+program = "objcopy"
+workdir = "out"
+args = ["-I", "binary", "-O", "elf64-x86-64", "guardian.ko", "guardian_ko.o"]
+inputs = ["out/guardian.ko"]
+outputs = ["out/guardian_ko.o"]
+links = ["guardian_ko"]
+
+[target.accel_ko]
+kind = "custom"
+program = "bash"
+args = ["tools/wbuild/module.sh", "accel", "modules/accel_mod.cpp"]
+inputs = [
+    "tools/wbuild/module.sh",
+    "modules",
+    "include",
+    # 模块会 include kernel/ net/ config/ arch/ 下的头（guardian.h、
+    # guardian_mod.h、wrc.h 等）。这些头改了必须重编 .ko，否则核心与
+    # 模块看到的结构体布局不一致（ops 表错位 = 跳到野指针）。
+    "kernel",
+    "net",
+    "config",
+    "arch",
+]
+outputs = ["out/accel.ko"]
+
+[target.accel_blob]
+kind = "custom"
+program = "objcopy"
+workdir = "out"
+args = ["-I", "binary", "-O", "elf64-x86-64", "accel.ko", "accel_ko.o"]
+inputs = ["out/accel.ko"]
+outputs = ["out/accel_ko.o"]
+links = ["accel_ko"]
+
+[target.wrc_ko]
+kind = "custom"
+program = "bash"
+args = ["tools/wbuild/module.sh", "wrc", "modules/wrc_mod.cpp"]
+inputs = [
+    "tools/wbuild/module.sh",
+    "modules",
+    "include",
+    # 模块会 include kernel/ net/ config/ arch/ 下的头（guardian.h、
+    # guardian_mod.h、wrc.h 等）。这些头改了必须重编 .ko，否则核心与
+    # 模块看到的结构体布局不一致（ops 表错位 = 跳到野指针）。
+    "kernel",
+    "net",
+    "config",
+    "arch",
+]
+outputs = ["out/wrc.ko"]
+
+[target.wrc_blob]
+kind = "custom"
+program = "objcopy"
+workdir = "out"
+args = ["-I", "binary", "-O", "elf64-x86-64", "wrc.ko", "wrc_ko.o"]
+inputs = ["out/wrc.ko"]
+outputs = ["out/wrc_ko.o"]
+links = ["wrc_ko"]
+
+# ---------------------------------------------------------------------------
+# M29：Linux ABI .ko 验收模块（wenko_hello.ko）
+#
+# 默认 standalone 垫片构建（不需要内核构建树）；设置 WENOS_KO_KDIR 后
+# 走真 kbuild。环境变量不进指纹，切换后需要 `wbuild build --force`。
+# 该 .ko 同时嵌入内核（启动自测）与 initramfs（/lib/modules 供 insmod 实测）。
+# ---------------------------------------------------------------------------
+[target.linux_hello_ko]
+kind = "custom"
+program = "bash"
+args = ["tools/wbuild/linux_module.sh", "linux_hello", "modules/linux/hello_linux.c"]
+inputs = [
+    "tools/wbuild/linux_module.sh",
+    "modules/linux",
+    # 垫片直接 include 了 include/linux_abi/linux_abi.h：ABI 头改了必须重编
+    # .ko，否则模块与内核看到的结构体布局不一致。
+    "include/linux_abi",
+]
+outputs = ["out/linux_hello.ko"]
+
+[target.linux_hello_blob]
+kind = "custom"
+program = "objcopy"
+workdir = "out"
+args = ["-I", "binary", "-O", "elf64-x86-64", "linux_hello.ko", "linux_hello_ko.o"]
+inputs = ["out/linux_hello.ko"]
+outputs = ["out/linux_hello_ko.o"]
+links = ["linux_hello_ko"]
+
+# ---------------------------------------------------------------------------
+# User native programs: crt0 + libwenkernel + init.elf / hello-wn
+#
+# crt0.asm 必须排在第一个 source（链接时 _start 在最前）。
+# ---------------------------------------------------------------------------
+[target.user_init]
+kind = "exe"
+sources = ["userland/crt0.asm", "userland/libwenkernel.c", "userland/init.c"]
+include = ["userland"]
+cflags = [
+    "-O2",
+    "-ffreestanding",
+    "-fno-stack-protector",
+    "-fno-builtin",
+    "-fno-omit-frame-pointer",
+    "-fno-unwind-tables",
+    "-fno-asynchronous-unwind-tables",
+    "-fcf-protection=none",
+    "-mno-red-zone",
+    "-mgeneral-regs-only",
+    "-mcmodel=large",
+    "-fno-pic",
+    "-fno-pie",
+    "-nostdlib",
+]
+ldflags = [
+    "-nostdlib",
+    "-static",
+    "-no-pie",
+    "-z", "max-page-size=0x1000",
+    "-T", "userland/user.ld",
+]
+output = "init.elf"
+
+[target.user_init_blob]
+kind = "custom"
+program = "objcopy"
+workdir = "out"
+args = ["-I", "binary", "-O", "elf64-x86-64", "init.elf", "init_elf.o"]
+inputs = ["out/init.elf"]
+outputs = ["out/init_elf.o"]
+links = ["user_init"]
+
+[target.hello_wn]
+kind = "exe"
+sources = ["userland/crt0.asm", "userland/libwenkernel.c", "userland/hello-wn.c"]
+include = ["userland"]
+cflags = [
+    "-O2",
+    "-ffreestanding",
+    "-fno-stack-protector",
+    "-fno-builtin",
+    "-fno-omit-frame-pointer",
+    "-fno-unwind-tables",
+    "-fno-asynchronous-unwind-tables",
+    "-fcf-protection=none",
+    "-mno-red-zone",
+    "-mgeneral-regs-only",
+    "-mcmodel=large",
+    "-fno-pic",
+    "-fno-pie",
+    "-nostdlib",
+]
+ldflags = [
+    "-nostdlib",
+    "-static",
+    "-no-pie",
+    "-z", "max-page-size=0x1000",
+    "-T", "userland/user.ld",
+]
+output = "hello-wn"
+
+# ---------------------------------------------------------------------------
+# Linux ABI 验收程序（musl 静态 PIE）
+# ---------------------------------------------------------------------------
+[target.linux_elf]
+kind = "exe"
+sources = ["userland/linux/hello.c"]
+toolchain = "musl"
+cflags = ["-O2", "-static-pie"]
+ldflags = ["-static-pie"]
+output = "linux.elf"
+
+[target.linux_elf_blob]
+kind = "custom"
+program = "objcopy"
+workdir = "out"
+args = ["-I", "binary", "-O", "elf64-x86-64", "linux.elf", "linux_elf.o"]
+inputs = ["out/linux.elf"]
+outputs = ["out/linux_elf.o"]
+links = ["linux_elf"]
+
+[target.hellok]
+kind = "exe"
+sources = ["userland/linux/hellok.c"]
+toolchain = "musl"
+cflags = ["-O2", "-static-pie"]
+ldflags = ["-static-pie"]
+output = "hellok"
+
+[target.hello_threads]
+kind = "exe"
+sources = ["userland/linux/hello-threads.c"]
+toolchain = "musl"
+cflags = ["-O2", "-static-pie", "-pthread"]
+ldflags = ["-static-pie", "-pthread"]
+output = "hello-threads"
+
+[target.hello_signals]
+kind = "exe"
+sources = ["userland/linux/hello-signals.c"]
+toolchain = "musl"
+cflags = ["-O2", "-static-pie"]
+ldflags = ["-static-pie"]
+output = "hello-signals"
+
+[target.hello_fpu]
+kind = "exe"
+sources = ["userland/linux/hello-fpu.c"]
+toolchain = "musl"
+cflags = ["-O2", "-static-pie", "-pthread"]
+ldflags = ["-static-pie", "-pthread"]
+output = "hello-fpu"
+
+# ---------------------------------------------------------------------------
+# SMP 蹦床（16 位实模式，nasm -f bin）
+# ---------------------------------------------------------------------------
+# 0.2.0 的 object 目标已能识别 .nasm，但 asm_format="bin" 仍按对象目标的产物
+# 规则管理（默认 .o、可参与链接）；裸二进制继续用 custom 直接产出。
+[target.smp_tramp_bin]
+kind = "custom"
+program = "nasm"
+args = ["-f", "bin", "-o", "out/smp_trampoline.bin", "arch/x86_64/boot/smp_trampoline.nasm"]
+inputs = ["arch/x86_64/boot/smp_trampoline.nasm"]
+outputs = ["out/smp_trampoline.bin"]
+
+[target.smp_tramp_blob]
+kind = "custom"
+program = "objcopy"
+workdir = "out"
+args = ["-I", "binary", "-O", "elf64-x86-64", "smp_trampoline.bin", "smp_trampoline.o"]
+inputs = ["out/smp_trampoline.bin"]
+outputs = ["out/smp_trampoline.o"]
+links = ["smp_tramp_bin"]
+
+# ---------------------------------------------------------------------------
+# initramfs（cpio newc）
+# ---------------------------------------------------------------------------
+[target.mkcpio_tool]
+kind = "custom"
+program = "gcc"
+args = ["-O2", "-o", "out/mkcpio", "tools/mkcpio.c"]
+inputs = ["tools/mkcpio.c"]
+outputs = ["out/mkcpio"]
+
+[target.initramfs_cpio]
+kind = "custom"
+program = "bash"
+args = ["tools/wbuild/initramfs.sh"]
+inputs = [
+    "tools/wbuild/initramfs.sh",
+    "initramfs",
+    "out/linux.elf",
+    "out/hellok",
+    "out/hello-threads",
+    "out/hello-signals",
+    "out/hello-fpu",
+    "out/hello-wn",
+    "out/mkcpio",
+    # M29：Linux .ko 也放进 /lib/modules，供 insmod/rmmod 实测。
+    "out/linux_hello.ko",
+]
+outputs = ["out/initramfs.cpio"]
+links = [
+    "linux_elf",
+    "hellok",
+    "hello_threads",
+    "hello_signals",
+    "hello_fpu",
+    "hello_wn",
+    "mkcpio_tool",
+    "linux_hello_ko",
+]
+
+[target.initramfs_blob]
+kind = "custom"
+program = "objcopy"
+workdir = "out"
+args = ["-I", "binary", "-O", "elf64-x86-64", "initramfs.cpio", "initramfs.o"]
+inputs = ["out/initramfs.cpio"]
+outputs = ["out/initramfs.o"]
+links = ["initramfs_cpio"]
+
+# ---------------------------------------------------------------------------
+# Alpine rootfs 启动层（可选第二段 cpio；树缺席时写占位）
+# ---------------------------------------------------------------------------
+[target.alpine_boot]
+kind = "custom"
+program = "bash"
+args = ["tools/wbuild/alpine.sh"]
+inputs = [
+    "tools/wbuild/alpine.sh",
+    "out/mkcpio",
+    # 注意：out/alpine-rootfs 树不参与指纹（递归 glob 不可靠且树可能缺席）。
+    # 重新 fetch / 替换树之后需要 `wbuild build --force` 重打 alpine-boot.cpio。
+]
+outputs = ["out/alpine-boot.cpio", "out/alpine-boot.rev"]
+links = ["mkcpio_tool"]
+
+[target.alpine_blob]
+kind = "custom"
+program = "objcopy"
+workdir = "out"
+args = ["-I", "binary", "-O", "elf64-x86-64", "alpine-boot.cpio", "alpine_boot.o"]
+inputs = ["out/alpine-boot.cpio"]
+outputs = ["out/alpine_boot.o"]
+links = ["alpine_boot"]
+
+# ---------------------------------------------------------------------------
+# ELF -> vmlinux.bin -> bzImage -> System.map -> ISO
+# ---------------------------------------------------------------------------
+[target.vmlinux]
+kind = "custom"
+program = "objcopy"
+args = ["-O", "binary", "out/wenkernel", "out/vmlinux.bin"]
+inputs = ["out/wenkernel"]
+outputs = ["out/vmlinux.bin"]
+links = ["wenkernel"]
+
+[target.mkbzimage_tool]
+kind = "custom"
+program = "gcc"
+args = ["-O2", "-o", "out/mkbzimage", "tools/mkbzimage.c"]
+inputs = ["tools/mkbzimage.c"]
+outputs = ["out/mkbzimage"]
+
+# program 指向另一个目标的声明产物：规划阶段放行，links 保证它先构建。
+[target.bzimage]
+kind = "custom"
+program = "out/mkbzimage"
+args = ["out/vmlinux.bin", "out/wenkernel.bzImage"]
+inputs = ["out/vmlinux.bin", "out/mkbzimage"]
+outputs = ["out/wenkernel.bzImage"]
+links = ["vmlinux", "mkbzimage_tool"]
+
+# nm 的标准输出直接重定向成文件（无需 shell）。
+[target.systemmap]
+kind = "custom"
+program = "nm"
+args = ["-n", "out/wenkernel"]
+stdout = "out/System.map"
+links = ["wenkernel"]
+
+[target.iso]
+kind = "custom"
+program = "bash"
+args = ["tools/wbuild/iso.sh"]
+inputs = [
+    "tools/wbuild/iso.sh",
+    "config/grub.cfg",
+    "out/wenkernel.bzImage",
+    "out/alpine-boot.cpio",
+]
+outputs = ["out/wenkernel.iso"]
+links = ["bzimage", "alpine_boot"]
+
+# ---------------------------------------------------------------------------
+# QEMU 启动器（exe 包装，保留 `wbuild run qemu` 的用法）
+#
+# 不用 custom 目标：`wbuild build` 无参数时构建全部 target，custom 会在
+# 构建阶段直接启动 QEMU；exe 包装只编译一个 C 文件。
+# ---------------------------------------------------------------------------
+[target.qemu]
+kind = "exe"
+sources = ["tools/wbuild/qemu-launcher.c"]
+# 让 `wbuild run qemu` 先构建完整 ISO（否则只编译 launcher）
+links = ["iso"]
+output = "qemu"
+
+# ---------------------------------------------------------------------------
+# 任务（WBuild ≥ 0.1.1）：构建之外的逃生口，不进增量/缓存，每次调用都执行
+# ---------------------------------------------------------------------------
+[task.check]
+desc = "解析并打印最终配置与目标列表（不构建）"
+cmd = "wbuild configure"
+
+[task.serial]
+desc = "跟踪 QEMU 串口日志"
+platforms = ["unix"]
+cmd = "tail -n 200 -f out/serial.log"
+
+[task.rootfs]
+desc = "重新拉取并解包 Alpine minirootfs 到 out/alpine-rootfs"
+platforms = ["unix"]
+cmd = "bash tools/fetch-alpine-rootfs.sh"
+
+# ---------------------------------------------------------------------------
+# profile
+# ---------------------------------------------------------------------------
+[profiles.release]
+opt = 2
+debug = false

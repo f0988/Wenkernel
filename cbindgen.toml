@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+language = "C"
+include_guard = "WENKERNEL_NATIVE_H"
+tab_width = 4
+line_length = 100
+documentation = true
+usize_is_size_t = true
+
+[export]
+include = [
+    "WnVersion",
+    "WnHandle",
+    "WN_ABI_VERSION",
+    "WN_SYSCALL_BASE",
+    "WN_OP_ABI_VERSION",
+    "WN_OP_GETPID",
+    "WN_OP_UPTIME_NS",
+    "WN_OP_LOG",
+    "WN_OP_HANDLE_CLOSE",
+    "WN_OP_CHANNEL_CREATE",
+    "WN_OP_CHANNEL_SEND",
+    "WN_OP_CHANNEL_RECV",
+    "WN_EOK",
+    "WN_EINVAL",
+    "WN_ENOSYS",
+    "WN_EFAULT",
+    "WN_EBADF",
+    "WN_ENOSPC",
+    "WN_EINTR",
+]
+
+[fn]
+rename_args = "None"

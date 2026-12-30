@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[workspace]
+resolver = "3"
+members = [
+    "rust/wenkernel-sys",
+    "rust/wenolib",
+]
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+lto = false
+debug = "line-tables-only"
+
+[profile.dev]
+panic = "abort"

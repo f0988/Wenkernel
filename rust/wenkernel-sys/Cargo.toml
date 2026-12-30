@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "wenkernel-sys"
+version = "0.1.0"
+edition = "2024"
+description = "WenKernel 原生 ABI 裸 FFI 绑定（no_std）"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "wenkernel_sys"
+crate-type = ["staticlib", "rlib"]
+
+# 只允许宽松许可（MIT / Apache-2.0 / BSD / 0BSD / ISC / Zlib）。
+# 新增依赖前先确认：no_std 可用、default-features = false、license 在
+# THIRD_PARTY_NOTICES.md 的允许清单内。当前这批全部来自 RustCrypto
+# （`MIT OR Apache-2.0`，`no_std`，无 `alloc`），用于替换自研密码学实现。
+[dependencies]
+aes = { version = "0.9", default-features = false }
+hmac = { version = "0.12", default-features = false }
+md-5 = { version = "0.10", default-features = false }
+md4 = { version = "0.10", default-features = false }
+# 全局随机源：ChaCha12 + 惰性播种（替换自研 xorshift64）。`spin` 提供 no_std
+# 自旋锁，供 `rand.rs` 持有生成器状态。
+rand_chacha = { version = "0.3", default-features = false }
+rand_core = { version = "0.6", default-features = false }
+# force-soft：sha2 默认在运行时用 cpufeatures 探测 SHA-NI，命中就跳进 SSE 指令；
+# 内核没开 SSE，那条路径会 #UD。固定成纯软件实现。
+sha2 = { version = "0.10", default-features = false, features = ["force-soft"] }
+spin = { version = "0.9", default-features = false, features = ["spin_mutex"] }
