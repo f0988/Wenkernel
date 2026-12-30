@@ -1,42 +1,49 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "kernel/lib/memory.h"
 
-/* volatile 防止 GCC 在 freestanding 下把循环优化成对 memcpy/memset 自身的调用。 */
+#include <stdint.h>
+
+/* 方向标志在 SysV ABI 下恒为 0；每条 rep 前显式 cld，反向拷贝后恢复，
+ * 不把 DF 留在置位状态。rep movsb/stosb 走 CPU 的字符串引擎（支持
+ * ERMS/FSRM 时短串也有硬件优化），比逐字节 volatile 循环快一个量级。 */
 extern "C" void* memcpy(void* dst, const void* src, unsigned long size) {
-    auto* out = static_cast<volatile unsigned char*>(dst);
-    const auto* in = static_cast<const volatile unsigned char*>(src);
-    for (unsigned long i = 0; i < size; i++) {
-        out[i] = in[i];
-    }
-    return dst;
+    void* out = dst;
+    __asm__ volatile("cld; rep movsb"
+                     : "+D"(dst), "+S"(src), "+c"(size)
+                     :
+                     : "cc", "memory");
+    return out;
 }
 
 extern "C" void* memmove(void* dst, const void* src, unsigned long size) {
-    auto* out = static_cast<volatile unsigned char*>(dst);
-    const auto* in = static_cast<const volatile unsigned char*>(src);
-    if (out == in || size == 0) {
+    if (dst == src || size == 0) {
         return dst;
     }
-    if (out < in) {
-        for (unsigned long i = 0; i < size; i++) {
-            out[i] = in[i];
-        }
+    void* out = dst;
+    if (reinterpret_cast<uintptr_t>(dst) < reinterpret_cast<uintptr_t>(src)) {
+        __asm__ volatile("cld; rep movsb"
+                         : "+D"(dst), "+S"(src), "+c"(size)
+                         :
+                         : "cc", "memory");
     } else {
-        /* 反向复制，处理 dst 与 src 重叠且 dst 在后的情况。 */
-        for (unsigned long i = size; i > 0; i--) {
-            out[i - 1] = in[i - 1];
-        }
+        /* 反向复制：从最后一字节开始，处理 dst 与 src 重叠且 dst 在后的情况。 */
+        unsigned char* d = static_cast<unsigned char*>(dst) + size - 1;
+        const unsigned char* s = static_cast<const unsigned char*>(src) + size - 1;
+        __asm__ volatile("std; rep movsb; cld"
+                         : "+D"(d), "+S"(s), "+c"(size)
+                         :
+                         : "cc", "memory");
     }
-    return dst;
+    return out;
 }
 
 extern "C" void* memset(void* dst, int value, unsigned long size) {
-    auto* out = static_cast<volatile unsigned char*>(dst);
-    const unsigned char byte = static_cast<unsigned char>(value);
-    for (unsigned long i = 0; i < size; i++) {
-        out[i] = byte;
-    }
-    return dst;
+    void* out = dst;
+    __asm__ volatile("cld; rep stosb"
+                     : "+D"(dst), "+c"(size)
+                     : "a"(static_cast<unsigned char>(value))
+                     : "cc", "memory");
+    return out;
 }
 
 extern "C" int memcmp(const void* a, const void* b, unsigned long size) {
