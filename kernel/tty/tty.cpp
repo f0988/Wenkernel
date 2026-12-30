@@ -525,18 +525,6 @@ bool cmdline_contains(const boot_params* bp, const char* needle) {
 
 } // namespace
 
-/* M24 调试：tty 读失败/EOF 打一行串口。交互 shell 的 read 一旦拿到
- * EOF/EIO/EINTR 就会直接退出，屏幕上表现为"没有提示符就回到 login"，
- * 只有串口能看出是哪一条。诊断完可删。 */
-void tty_read_log(const char* why) {
-    sched::Task* t = sched::current();
-    serial_write_str("[tty] read-fail ");
-    serial_write_str(why);
-    serial_write_str(" pid=");
-    serial_write_dec(t != nullptr ? static_cast<unsigned long long>(t->pid) : 0ULL);
-    serial_write_str("\r\n");
-}
-
 extern "C" long wenkernel_tty_read(void* buf, unsigned long len) {
     if (buf == nullptr) {
         return -WENKERNEL_EFAULT;
