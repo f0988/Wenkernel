@@ -5,6 +5,7 @@
 
 #include "kernel/fs/vfs.h"
 #include "kernel/lib/kmalloc.h"
+#include "kernel/lib/memory.h"
 #include "kernel/sched/signal.h"
 #include "kernel/sched/task.h"
 
@@ -181,10 +182,7 @@ bool push_message(MqQueue* q, const void* data, unsigned long long len,
         wenkernel_kfree(m);
         return false;
     }
-    const unsigned char* src = (const unsigned char*)data;
-    for (unsigned long long i = 0; i < len; i++) {
-        buf[i] = src[i];
-    }
+    memcpy(buf, data, len);
     m->next = nullptr;
     m->prio = prio;
     m->size = len;
