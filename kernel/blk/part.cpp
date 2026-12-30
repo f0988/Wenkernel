@@ -35,6 +35,24 @@
 #include "kernel/lib/klog.h"
 #include "kernel/lib/memory.h"
 
+/* 自测会故意喂入坏 GPT 触发拒绝路径：预期内的 KERR/KINFO 不进正常启动
+ * 日志，结果由 part_selftest() 的 PASS/FAIL 汇总行报告。 */
+static bool s_part_selftest_quiet = false;
+#undef KERR
+#undef KINFO
+#define KERR(mod, ...)                                                       \
+    do {                                                                     \
+        if (!s_part_selftest_quiet) {                                        \
+            klog_printf(KLOG_ERROR, mod, __VA_ARGS__);                       \
+        }                                                                    \
+    } while (0)
+#define KINFO(mod, ...)                                                      \
+    do {                                                                     \
+        if (!s_part_selftest_quiet) {                                        \
+            klog_printf(KLOG_INFO, mod, __VA_ARGS__);                        \
+        }                                                                    \
+    } while (0)
+
 namespace wenkernel::blk {
 namespace {
 
@@ -552,6 +570,8 @@ bool part_selftest() {
     constexpr unsigned kTestSectors = 2048; /* 1 MiB，够放 MBR+EBR+GPT 表 */
     constexpr unsigned kTestBytes = kTestSectors * kSectorSize;
     static unsigned char disk_mem[kTestBytes];
+    const bool prev_quiet = s_part_selftest_quiet;
+    s_part_selftest_quiet = true;
 
     bool ok = true;
     /* 自测跑在设备探测之后，真实磁盘可能已在表里；所有计数都相对 base。 */
@@ -770,6 +790,7 @@ bool part_selftest() {
         blk_unregister(static_cast<unsigned>(disk2));
     }
     ok = ok && blk_count() == base;
+    s_part_selftest_quiet = prev_quiet;
     return ok;
 }
 

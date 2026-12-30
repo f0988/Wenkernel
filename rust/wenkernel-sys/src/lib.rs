@@ -43,6 +43,17 @@ mod xfs;
 
 use core::fmt::{self, Write};
 use core::panic::PanicInfo;
+use core::sync::atomic::{AtomicBool, Ordering};
+
+/// 自测期间静默 `klog!`：自测会故意喂坏数据走失败分支，这些预期内的
+/// 诊断不应出现在正常启动日志里（失败时由调用方的 `-> FAIL` 汇总行报告）。
+static KLOG_QUIET: AtomicBool = AtomicBool::new(false);
+
+/// 由 C 侧在自测区间前后切换（`wenkernel_klog_set_quiet(1/0)`）。
+#[unsafe(no_mangle)]
+pub extern "C" fn wenkernel_klog_set_quiet(on: u32) {
+    KLOG_QUIET.store(on != 0, Ordering::Relaxed);
+}
 
 unsafe extern "C" {
     /// 内核串口输出（由 C 侧 `kernel/lib/serial.c` 提供）。
@@ -89,6 +100,9 @@ impl Write for LineBuf {
 /// 只给内核自测的失败路径使用：正常启动不应有多余输出，失败时则必须
 /// 指出是哪一条断言炸的，否则自测只会吐一个 FAIL，现场无从定位。
 pub(crate) fn klog_args(args: fmt::Arguments) {
+    if KLOG_QUIET.load(Ordering::Relaxed) {
+        return;
+    }
     let mut line = LineBuf::new();
     let _ = line.write_fmt(args);
     unsafe { serial_puts_line(line.as_cstr()) };

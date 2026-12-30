@@ -202,6 +202,8 @@ int wenkernel_rbd_selftest(void);
 int wenkernel_ext4_csum_selftest(void);
 /* M33：POSIX ACL 判定 + 默认 ACL 继承自测（在根 tmpfs 上建临时节点）。 */
 int wenkernel_acl_selftest(void);
+/* 自测期间静默 Rust 侧 klog!（预期失败路径的诊断不进正常启动日志）。 */
+void wenkernel_klog_set_quiet(unsigned on);
 }
 
 namespace {
@@ -1337,6 +1339,9 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
                 {"acl", wenkernel_acl_selftest},
                 {"rbd", wenkernel_rbd_selftest},
             };
+            /* 自测会故意喂坏镜像/坏协议走拒绝分支，Rust 侧的 klog! 只用于
+             * 失败定位；这里在自测区间静默，结果仍由下方汇总行报告。 */
+            wenkernel_klog_set_quiet(1);
             for (const FsSelfTest& c : cases) {
                 const int st = c.fn();
                 serial_write_str("[");
@@ -1345,6 +1350,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
                 serial_write_str(st > 0 ? "PASS" : (st < 0 ? "SKIP" : "FAIL"));
                 serial_write_str("\r\n");
             }
+            wenkernel_klog_set_quiet(0);
         }
         /* hostfwd 验收：有物理链路时在 guest:46200 常驻一个
          * 单连接回显服务；主机通过 WENKERNEL_TCP_HOSTFWD=46200 连接。 */

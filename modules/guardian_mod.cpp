@@ -146,7 +146,14 @@ void record_fault_locked(DriverSlot& slot, FaultKind kind, long code,
     slot.fault_count++;
 }
 
+/* 自测故障注入期间静默故障日志：注入的 fake-* 是预期用例，正常启动
+ * 日志不应出现 "fault=... failed" 之类的假故障。 */
+bool g_log_fault_quiet = false;
+
 void log_fault(const char* name, FaultKind kind, long code, const char* detail) {
+    if (g_log_fault_quiet) {
+        return;
+    }
     serial_write_str("[guardian] ");
     serial_write_str(name != nullptr ? name : "driver");
     serial_write_str(" fault=");
@@ -1053,27 +1060,31 @@ bool test_context_auto_track() {
 } // namespace
 
 bool selftest() {
-    if (!test_init_failure_cleanup()) {
+    const bool prev_quiet = g_log_fault_quiet;
+    g_log_fault_quiet = true;
+    bool ok = true;
+    if (ok && !test_init_failure_cleanup()) {
         serial_puts_line("[guardian] selftest detail failed: init cleanup");
-        return false;
+        ok = false;
     }
-    if (!test_normal_unload()) {
+    if (ok && !test_normal_unload()) {
         serial_puts_line("[guardian] selftest detail failed: normal unload");
-        return false;
+        ok = false;
     }
-    if (!test_timeout_and_reset_bound()) {
+    if (ok && !test_timeout_and_reset_bound()) {
         serial_puts_line("[guardian] selftest detail failed: timeout bound");
-        return false;
+        ok = false;
     }
-    if (!test_real_dma_reclaim()) {
+    if (ok && !test_real_dma_reclaim()) {
         serial_puts_line("[guardian] selftest detail failed: dma reclaim");
-        return false;
+        ok = false;
     }
-    if (!test_context_auto_track()) {
+    if (ok && !test_context_auto_track()) {
         serial_puts_line("[guardian] selftest detail failed: context track");
-        return false;
+        ok = false;
     }
-    return true;
+    g_log_fault_quiet = prev_quiet;
+    return ok;
 }
 
 } // namespace wenkernel::guardian
