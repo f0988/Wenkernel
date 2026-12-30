@@ -1702,10 +1702,12 @@ const NETLINK_ROUTE: u64 = 0;
 /* M11.6：KOBJECT_UEVENT 只收内核广播的 uevent 原始字节流。 */
 const NETLINK_KOBJECT_UEVENT: u64 = 15;
 /* 与 C++ net/socket.h 的 kSocketUnixBase/kMaxUnixSockets 一致。
- * M10.8：槽位从 16 扩到 32（accept 消耗槽），上限必须同步，否则
- * 0x310..0x31F 的句柄会被误判成非 unix、走 sockaddr_in 解析。 */
+ * M10.8：槽位从 16 扩到 32（accept 消耗槽）；后续再增至 256 以容纳 systemd
+ * 早期大量 journal socket 连接（每个 pending 连接占用 2 个槽位），上限必须
+ * 同步，否则超出旧上限的 unix 句柄会被误判成非 unix、走 sockaddr_in 解析
+ * （EAFNOSUPPORT）。注意不可超过 0x400（NETLINK 基址）。 */
 const UNIX_SOCKET_ID_BASE: i64 = 0x300;
-const UNIX_SOCKET_ID_LIMIT: i64 = 0x320;
+const UNIX_SOCKET_ID_LIMIT: i64 = 0x400;
 /* M10.19：netlink 句柄段，与 C++ net/netlink.h 的 kNetlinkBase/kNetlinkMax 一致。 */
 const NETLINK_SOCKET_ID_BASE: i64 = 0x400;
 const NETLINK_SOCKET_ID_LIMIT: i64 = 0x420;

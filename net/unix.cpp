@@ -74,7 +74,7 @@ void raise_sigpipe() {
 /* 每个监听器的待 accept 队列槽位上限。listen 的 backlog 按端点记录并限制在
  * [1, kMaxPending]；队列满时 connect 仍直接回 -ECONNREFUSED（Linux 阻塞/丢弃，
  * 单线程轮询模型下无法阻塞，记为偏差）。 */
-constexpr unsigned kMaxPending = 8;
+constexpr unsigned kMaxPending = 256;
 
 /* dgram 记录头：4 字节 payload 长度 + 1 字节源名长度。 */
 constexpr unsigned kRecordHeader = 5;

@@ -9,7 +9,7 @@
  *
  * 句柄只在本层和内核 VFS 之间使用，不直接暴露给用户态；Linux socket
  * 系统调用把句柄绑定到 VFS fd，从而复用 fork/dup/close 生命周期。
- * 编码：0x100..0x107 = UDP，0x200..0x207 = TCP，0x300..0x31F = AF_UNIX
+ * 编码：0x100..0x107 = UDP，0x200..0x207 = TCP，0x300..0x3FF = AF_UNIX
  * （M10.6 匿名 socketpair + M10.8 路径名 bind/connect/listen/accept），
  * 0x500..0x507 = raw ICMP（M10.24），0x600..0x607 = UDP6，
  * 0x610..0x613 = raw ICMPv6（M35）。 */
