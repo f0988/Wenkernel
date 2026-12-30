@@ -547,7 +547,6 @@ unsigned s_width = 0;
 unsigned s_height = 0;
 unsigned s_tag = 0;      /* MAP_DUMB token 的 16 位盐 */
 uint64_t s_open_seq = 0;      /* 事件客户端 open 序号（0 保留为「无」） */
-unsigned s_crtc_mode_blob = 0; /* atomic 写入的 MODE_ID blob（仅记录，不持引用） */
 unsigned s_crtc_fb = 0;  /* 0 = 未激活 */
 Dumb s_dumbs[kMaxDumbs];
 Framebuffer s_fbs[kMaxFbs];
@@ -1430,7 +1429,6 @@ void init() {
         s_clients[i].count = 0;
     }
     s_open_seq = 0;
-    s_crtc_mode_blob = 0;
     memset(&s_plane, 0, sizeof(s_plane));
 
     if (virtio::gpu_drm_ready()) {
