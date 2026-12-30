@@ -12,6 +12,7 @@
 #include "kernel/mm/userfaultfd.h"
 #include "config/serial.h"
 #include "kernel/lib/klog.h"
+#include "kernel/lib/memory.h"
 #include "kernel/res/wrc_account.h"
 #include "kernel/security/bpf.h"
 #include "kernel/security/caps.h"
@@ -869,9 +870,7 @@ int str_len(const char* s) {
 }
 
 void mem_cpy(void* d, const void* s, uint64_t n) {
-    unsigned char* x = (unsigned char*)d;
-    const unsigned char* y = (const unsigned char*)s;
-    for (uint64_t i = 0; i < n; i++) x[i] = y[i];
+    memcpy(d, s, n);
 }
 
 /* 带 NUL 结尾的字符串拷贝（含 NUL）；d 有 fo 路径等固定上限，调用方先自查。 */
@@ -881,14 +880,7 @@ void str_cpy(char* d, const char* s) {
 }
 
 void mem_move(void* d, const void* s, uint64_t n) {
-    unsigned char* x = (unsigned char*)d;
-    const unsigned char* y = (const unsigned char*)s;
-    if (x == y || n == 0) return;
-    if (x < y) {
-        for (uint64_t i = 0; i < n; i++) x[i] = y[i];
-    } else {
-        for (uint64_t i = n; i > 0; i--) x[i - 1] = y[i - 1];
-    }
+    memmove(d, s, n);
 }
 
 /* M30：查找挂载点，返回子挂载 + 根 inode + 根 inode 类型。bind 一个普通文件后
