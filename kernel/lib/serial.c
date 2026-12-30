@@ -29,15 +29,12 @@ extern void wenkernel_fb_putchar(char c);
  */
 
 static int serial_ready = 0;
-/* 连续发送失败计数（只做统计/诊断，不再据此永久关闭串口）。单次 TX 超时
- * 不能判死串口：QEMU 的 16550 在宿主侧写盘拥塞（serial.log 在 WSL 的
- * /mnt/c drvfs 上）时会持续清 THRE，一次突发就可能触发超时。此前「连续
- * 失败到阈值就把 serial_ready 清 0」会让日志在几百字节处**永久**腰斩——
- * M36 实测：内核还在跑、屏幕（fbcon）照常输出，serial.log 却停在
- * `[mm] ... size=0x00`。改为：超时只丢当前字符，后续字符照常重试；
+/* 单次 TX 超时不能判死串口：QEMU 的 16550 在宿主侧写盘拥塞（serial.log 在
+ * WSL 的 /mnt/c drvfs 上）时会持续清 THRE，一次突发就可能触发超时。
+ * 此前「连续失败到阈值就把 serial_ready 清 0」会让日志在几百字节处**永久**
+ * 腰斩——M36 实测：内核还在跑、屏幕（fbcon）照常输出，serial.log 却停在
+ * `[mm] ... size=0x00`。现在超时只丢当前字符，后续字符照常重试；
  * 真正没有 COM1 时 uart_init 已返回 0（LSR=0xFF），不会走到这里。 */
-static unsigned serial_fail_streak = 0;
-
 static volatile char serial_lock = 0;
 static unsigned long long serial_saved_flags = 0;
 
@@ -88,12 +85,8 @@ static void uart_byte_unlocked(char c) {
     if (!serial_ready) {
         return;
     }
-    if (uart_write_byte(SERIAL_COM1, (unsigned char)c) != 0) {
-        /* 只丢这一个字符；不关闭串口（见 serial_fail_streak 注释）。 */
-        ++serial_fail_streak;
-    } else if (serial_fail_streak != 0) {
-        serial_fail_streak = 0;
-    }
+    /* 发送失败只丢这一个字符，不关闭串口（见 serial_ready 上方注释）。 */
+    (void)uart_write_byte(SERIAL_COM1, (unsigned char)c);
 }
 
 /* 只写 fbcon（彩色版日志）；不开 UART、不进环形缓冲。 */
