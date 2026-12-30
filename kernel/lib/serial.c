@@ -175,15 +175,19 @@ static int tag_is_meta(const char* t, unsigned n) {
 struct ColorWord {
     const char* word;
     const char* color;
+    unsigned len;
 };
+
+#define COLOR_WORD(text, col) {text, col, (unsigned)(sizeof(text) - 1)}
 
 /* 自测/初始化行里的判定词。顺序重要：长词在前，避免 "FAIL" 抢先匹配
  * "FAILED" 的前缀（虽然边界检查也能兜住，但保持显式更稳）。 */
 static const struct ColorWord kColorWords[] = {
-    {"FAILED", ANSI_ERR}, {"PASS", ANSI_OK},   {"FAIL", ANSI_ERR},
-    {"SKIP", ANSI_WARN},  {"ready", ANSI_OK},  {"error", ANSI_ERR},
-    {"failed", ANSI_ERR}, {"warning", ANSI_WARN}, {"warn", ANSI_WARN},
-    {"OK", ANSI_OK},
+    COLOR_WORD("FAILED", ANSI_ERR), COLOR_WORD("PASS", ANSI_OK),
+    COLOR_WORD("FAIL", ANSI_ERR),   COLOR_WORD("SKIP", ANSI_WARN),
+    COLOR_WORD("ready", ANSI_OK),   COLOR_WORD("error", ANSI_ERR),
+    COLOR_WORD("failed", ANSI_ERR), COLOR_WORD("warning", ANSI_WARN),
+    COLOR_WORD("warn", ANSI_WARN),  COLOR_WORD("OK", ANSI_OK),
 };
 
 /* 把一行纯文本改写成带 ANSI 颜色的版本。只处理行首标签、klog 级别标记
@@ -238,7 +242,7 @@ static void colorize_line(const char* in, char* out, unsigned cap) {
             int matched = 0;
             for (unsigned w = 0; w < sizeof(kColorWords) / sizeof(kColorWords[0]); ++w) {
                 const char* word = kColorWords[w].word;
-                const unsigned n = str_len(word);
+                const unsigned n = kColorWords[w].len;
                 if (word_at(in + i, word) && !is_word_char(in[i + n])) {
                     sink_str(&k, kColorWords[w].color);
                     for (unsigned t = 0; t < n; ++t) {
