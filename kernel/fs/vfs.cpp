@@ -342,11 +342,6 @@ void mem_cpy(void* d, const void* s, uint64_t n);
 bool str_eq(const char* a, const char* b);
 void str_cpy(char* d, const char* s);
 
-/* M30：当前表 + 按槽号取表（传播要跨表）。 */
-VfsMountTable* table_at(int slot) {
-    return slot < 0 ? &g_default_mounts : &g_mount_tables[slot];
-}
-
 /* M30：peer 组号发号器。shared/slave 每次转换取一个新组号；组号只在进程内
  * 比较，语义与 Linux 的 peer group id 相同（同组 = 同一个传播源）。 */
 uint32_t g_next_peer_group = 1;
@@ -432,14 +427,6 @@ int enclosing_mount_idx(const char* abs) {
         }
     }
     return best;
-}
-
-/* M30：找一个空挂载槽；满返回 -1。 */
-int mount_alloc_slot() {
-    for (int i = 0; i < MAX_MOUNTS; i++) {
-        if (!mounts()[i].used) return i;
-    }
-    return -1;
 }
 
 /* M30：往表 t 里插一条挂载（不做路径解析，调用方已解析）。
