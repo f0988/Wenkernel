@@ -406,6 +406,7 @@ extern "C" int klog_module_enabled(const char* module) {
         module = "kernel";
     }
 
+    const unsigned long module_len = k_strlen(module);
     const char* p = g_modules;
     while (*p) {
         while (*p == ',' || *p == ' ' || *p == '\t') {
@@ -420,7 +421,7 @@ extern "C" int klog_module_enabled(const char* module) {
             --finish;
         }
         unsigned long len = (unsigned long)(finish - start);
-        if (len == k_strlen(module) && k_strncmp(start, module, len) == 0) {
+        if (len == module_len && k_strncmp(start, module, len) == 0) {
             return 1;
         }
     }
