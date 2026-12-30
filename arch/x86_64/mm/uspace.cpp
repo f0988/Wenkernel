@@ -898,8 +898,8 @@ bool uspace_enter() {
         t->user_fs_base = s_fs_base;
     }
     s_entered = true;
-    /* M36 诊断：从此刻起记录/打印用户态 syscall（看门狗也随之启用）。 */
-    wenkernel_usys_trace_enable();
+    /* 默认关闭 usys 逐条追踪/看门狗刷屏；需要定位问题时再手动启用。 */
+    (void)wenkernel_usys_trace_enable; /* 保留符号，便于调试时临时打开 */
     serial_write_str("[user] iret to Ring3 (cs=0x23 ss=0x1B) ...\r\n");
     uspace_enter_asm(s_entry, s_stack, s_fs_base);
 }
