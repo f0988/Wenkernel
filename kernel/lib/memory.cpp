@@ -47,12 +47,17 @@ extern "C" void* memset(void* dst, int value, unsigned long size) {
 }
 
 extern "C" int memcmp(const void* a, const void* b, unsigned long size) {
-    const auto* pa = static_cast<const volatile unsigned char*>(a);
-    const auto* pb = static_cast<const volatile unsigned char*>(b);
-    for (unsigned long i = 0; i < size; i++) {
-        if (pa[i] != pb[i]) {
-            return pa[i] < pb[i] ? -1 : 1;
-        }
+    if (size == 0) {
+        return 0;
     }
-    return 0;
+    const unsigned char* pa = static_cast<const unsigned char*>(a);
+    const unsigned char* pb = static_cast<const unsigned char*>(b);
+    /* repe cmpsb 在首个不等字节处停下，或走完全部长度。两种情况都可直接
+     * 取 SI/DI 刚比较过的那一字节（[-1]）：全部相等时两字节相同，差值为 0；
+     * 不等时就是首个不等字节的有符号差。 */
+    __asm__ volatile("cld; repe cmpsb"
+                     : "+S"(pa), "+D"(pb), "+c"(size)
+                     :
+                     : "cc", "memory");
+    return static_cast<int>(pa[-1]) - static_cast<int>(pb[-1]);
 }
