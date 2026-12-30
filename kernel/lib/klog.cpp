@@ -2,6 +2,7 @@
 #include "kernel/lib/klog.h"
 
 #include "arch/x86_64/apic/lapic.h"
+#include "kernel/lib/memory.h"
 #include "kernel/sched/task.h"
 #include "kernel/time/timer.h"
 
@@ -86,9 +87,22 @@ char* put_char(char* p, char* end, char c) {
     return p;
 }
 
+char* put_fill(char* p, char* end, char c, unsigned long count) {
+    const unsigned long avail = (unsigned long)(end - p);
+    const unsigned long n = count < avail ? count : avail;
+    if (n != 0) {
+        memset(p, c, n);
+        p += n;
+    }
+    return p;
+}
+
 char* put_str(char* p, char* end, const char* s, unsigned long len) {
-    for (unsigned long i = 0; i < len; ++i) {
-        p = put_char(p, end, s[i]);
+    const unsigned long avail = (unsigned long)(end - p);
+    const unsigned long n = len < avail ? len : avail;
+    if (n != 0) {
+        memcpy(p, s, n);
+        p += n;
     }
     return p;
 }
@@ -245,9 +259,8 @@ unsigned long format_impl(char* out, unsigned long cap, const char* fmt, va_list
                                     : 0;
 
             if (!left && !zero) {
-                for (unsigned long i = 0; i < pad; ++i) {
-                    *q++ = ' ';
-                }
+                memset(q, ' ', pad);
+                q += pad;
             }
             if (negative) {
                 *q++ = sign;
@@ -256,17 +269,15 @@ unsigned long format_impl(char* out, unsigned long cap, const char* fmt, va_list
                 *q++ = prefix[i];
             }
             if (!left && zero) {
-                for (unsigned long i = 0; i < pad; ++i) {
-                    *q++ = '0';
-                }
+                memset(q, '0', pad);
+                q += pad;
             }
             while (n > 0) {
                 *q++ = reversed[--n];
             }
             if (left) {
-                for (unsigned long i = 0; i < pad; ++i) {
-                    *q++ = ' ';
-                }
+                memset(q, ' ', pad);
+                q += pad;
             }
             *q = '\0';
             str = tmp;
@@ -282,15 +293,11 @@ unsigned long format_impl(char* out, unsigned long cap, const char* fmt, va_list
         if (str_len < (unsigned long)width) {
             unsigned long pad = (unsigned long)width - str_len;
             if (!left) {
-                for (unsigned long i = 0; i < pad; ++i) {
-                    p = put_char(p, end, ' ');
-                }
+                p = put_fill(p, end, ' ', pad);
             }
             p = put_str(p, end, str, str_len);
             if (left) {
-                for (unsigned long i = 0; i < pad; ++i) {
-                    p = put_char(p, end, ' ');
-                }
+                p = put_fill(p, end, ' ', pad);
             }
         } else {
             p = put_str(p, end, str, str_len);
