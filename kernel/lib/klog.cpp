@@ -126,7 +126,11 @@ unsigned long format_impl(char* out, unsigned long cap, const char* fmt, va_list
 
     while (*fmt) {
         if (*fmt != '%') {
-            p = put_char(p, end, *fmt++);
+            const char* start = fmt;
+            while (*fmt && *fmt != '%') {
+                ++fmt;
+            }
+            p = put_str(p, end, start, (unsigned long)(fmt - start));
             continue;
         }
 
