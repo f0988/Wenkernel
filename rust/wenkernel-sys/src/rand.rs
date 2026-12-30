@@ -96,7 +96,9 @@ fn fill_locked(st: &mut RngState, out: &mut [u8]) {
     rekey(st);
 }
 
-/// 尝试用硬件熵建立/替换安全生成器；已就绪时直接成功。设备轮询在锁外。
+/// 尝试从硬件熵源升/换装安全随机池；已就绪时直接成功。
+/// 若硬件熵源不可用，则回退到软件种子（TSC/地址/序列）完成初始化，
+/// 避免 getrandom 在 QEMU/无 RDRAND 环境下永久返回 EAGAIN/ENODATA。
 pub(crate) fn try_seed_secure() -> bool {
     {
         let st = STATE.lock();
@@ -105,13 +107,16 @@ pub(crate) fn try_seed_secure() -> bool {
         }
     }
     let mut hw = [0u8; HW_SEED_BYTES];
-    if !hw_seed(&mut hw) {
-        return false;
-    }
-    let key = key_from_hw(&hw);
-    for b in hw.iter_mut() {
-        unsafe { core::ptr::write_volatile(b, 0) };
-    }
+    let key = if hw_seed(&mut hw) {
+        let k = key_from_hw(&hw);
+        for b in hw.iter_mut() {
+            unsafe { core::ptr::write_volatile(b, 0) };
+        }
+        k
+    } else {
+        let mut st = STATE.lock();
+        fallback_seed(&mut st)
+    };
     let mut st = STATE.lock();
     if !(st.secure && st.core.is_some()) {
         st.core = Some(ChaCha20Rng::from_seed(key));
@@ -120,7 +125,6 @@ pub(crate) fn try_seed_secure() -> bool {
     true
 }
 
-/// 安全随机源是否已就绪（会先建立兼容流，但不会把兼容流标成安全）。
 pub(crate) fn secure_ready() -> bool {
     let mut st = STATE.lock();
     ensure_core(&mut st);
