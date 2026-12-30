@@ -273,8 +273,8 @@
 ## third_party
 
 - `third_party/compat/` — Freestanding `<string.h>`/`<stdlib.h>` and malloc/calloc/free bridge to the Rust kernel heap.
-- `third_party/lz4/` — LZ4 1.10.0 (BSD-2-Clause); `LZ4_decompress_safe` for raw blocks and Linux legacy frames.
-- `third_party/zstd/` — zstd 1.5.7 (BSD-3-Clause) decode-only subset: top-level `zstd.h` + `zstd_errors.h` (both included by the decoder sources), `common/`, `decompress/`; `ZSTD_LEGACY_SUPPORT=0` so `legacy/` is not vendored.
+- `third_party/lz4/` — LZ4 1.12.0 (BSD-2-Clause); `LZ4_decompress_safe` for raw blocks and Linux legacy frames.
+- `third_party/zstd/` — zstd 1.6.0 (BSD-3-Clause) decode-only subset: top-level `zstd.h` + `zstd_errors.h` (both included by the decoder sources), `common/`, `decompress/`; `ZSTD_LEGACY_SUPPORT=0` so `legacy/` is not vendored.
 - `third_party/xz/` — xz-embedded (0BSD) stream/block decoder; `xz_config.h` adapted for WenOS (see `THIRD_PARTY_NOTICES.md`).
 
 ## tools

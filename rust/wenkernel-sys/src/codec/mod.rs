@@ -2,8 +2,8 @@
 //! 宽松许可压缩解码器（zstd / xz / LZ4 / gzip）的统一入口。
 //!
 //! 解码实现分两类：
-//! - **vendored C**：zstd 1.5.7（BSD-3-Clause）、xz-embedded（0BSD）、
-//!   LZ4 1.10.0（BSD-2-Clause）。源码在 `third_party/`，由 `wbuild.toml`
+//! - **vendored C**：zstd 1.6.0（BSD-3-Clause）、xz-embedded（0BSD）、
+//!   LZ4 1.12.0（BSD-2-Clause）。源码在 `third_party/`，由 `wbuild.toml`
 //!   的 `codec_libs` 目标编译成 object 后链接进内核；本模块只做 FFI 与
 //!   缓冲区管理。
 //! - **自研 Rust**：gzip/zlib 的 DEFLATE 解码仍复用 `squashfs.rs` 里的

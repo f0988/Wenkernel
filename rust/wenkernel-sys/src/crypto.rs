@@ -5,19 +5,19 @@
 //!
 //! | 原语 | crate | 说明 |
 //! |---|---|---|
-//! | MD4 | `md4` 0.10 | CIFS NTLM NT hash |
-//! | MD5 | `md-5` 0.10 | NTLMv2 / SMB 签名 |
-//! | SHA-256 | `sha2` 0.10 | SMB2 HMAC-SHA256 |
-//! | HMAC | `hmac` 0.12 | RFC 2104，底层复用 `md-5` / `sha2` |
+//! | MD4 | `md4` 0.11 | CIFS NTLM NT hash |
+//! | MD5 | `md-5` 0.11 | NTLMv2 / SMB 签名 |
+//! | SHA-256 | `sha2` 0.11 | SMB2 HMAC-SHA256 |
+//! | HMAC | `hmac` 0.13 | RFC 2104，底层复用 `md-5` / `sha2` |
 //! | AES-128-CBC | `aes` 0.9 + `cipher` 0.5 | NTLMv2 密文 |
 //!
 //! 约束：内核目标禁用 SSE/SSE2 且不保存 XMM 状态，因此 AES 固定使用 `aes_backend="soft"`，
-//! SHA2 使用 `force-soft`（见 `.cargo/config.toml` / `Cargo.toml`）。
+//! SHA2 固定使用 `sha2_backend="soft"`（见 `.cargo/config.toml` / `Cargo.toml`）。
 //!
 //! 对外保持原有 `&[u8]` 单次调用接口；CBC 不做 padding，`iv` 只读。
 
 use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit as HmacKeyInit, Mac};
 
 /// AES 块长（字节）。
 pub const AES_BLOCK_LEN: usize = 16;
@@ -70,7 +70,7 @@ type HmacSha256 = Hmac<sha2::Sha256>;
 /// 正是 RFC 2104 §2 的规则），故下面的 `Err` 分支不可达；保留它只是为了
 /// 让本模块维持「无 panic 路径」的承诺。
 pub fn hmac_md5(key: &[u8], data: &[u8]) -> [u8; 16] {
-    let mut mac = match <HmacMd5 as Mac>::new_from_slice(key) {
+    let mut mac = match <HmacMd5 as HmacKeyInit>::new_from_slice(key) {
         Ok(m) => m,
         Err(_) => return [0u8; 16],
     };
@@ -82,7 +82,7 @@ pub fn hmac_md5(key: &[u8], data: &[u8]) -> [u8; 16] {
 
 /// HMAC-SHA256（块长 64，摘要 32）。Ceph / NFS 预留。
 pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
-    let mut mac = match <HmacSha256 as Mac>::new_from_slice(key) {
+    let mut mac = match <HmacSha256 as HmacKeyInit>::new_from_slice(key) {
         Ok(m) => m,
         Err(_) => return [0u8; 32],
     };

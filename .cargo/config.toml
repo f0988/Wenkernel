@@ -10,4 +10,5 @@ rustflags = [
     "-C", "no-redzone=yes",
     "-C", "target-feature=-sse,-sse2,-avx,-avx2",
     "--cfg", "aes_backend=\"soft\"",
+    "--cfg", "sha2_backend=\"soft\"",
 ]

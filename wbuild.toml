@@ -47,7 +47,7 @@ sources = [
 # ---------------------------------------------------------------------------
 # Vendored 压缩解码器（third_party/）
 #
-# zstd 1.5.7 (BSD-3-Clause)、xz-embedded (0BSD)、LZ4 1.10.0 (BSD-2-Clause)
+# zstd 1.6.0 (BSD-3-Clause)、xz-embedded (0BSD)、LZ4 1.12.0 (BSD-2-Clause)
 # 按上游源码编译成 object，再经 [target.wenkernel].links 进入最终链接。
 # 兼容层 third_party/compat 提供 freestanding 的 <stdlib.h>/<string.h>，
 # malloc/free 转发到 Rust 内核堆（wenkernel_kmalloc/wenkernel_kfree）。

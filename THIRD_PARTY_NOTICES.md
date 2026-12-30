@@ -6,9 +6,9 @@ each upstream project is kept next to its sources.
 
 ---
 
-## Zstandard (zstd) 1.5.7
+## Zstandard (zstd) 1.6.0
 
-- Upstream: https://github.com/facebook/zstd (tag `v1.5.7`)
+- Upstream: https://github.com/facebook/zstd (tag `v1.6.0`)
 - License: BSD-3-Clause (upstream is dual-licensed BSD-3-Clause / GPL-2.0;
   WenOS uses the BSD-3-Clause option)
 - License file: `third_party/zstd/LICENSE`
@@ -16,14 +16,16 @@ each upstream project is kept next to its sources.
 - Vendored files: `third_party/zstd/zstd.h`, `zstd_errors.h`,
   `third_party/zstd/common/*`, `third_party/zstd/decompress/*`
 - Modifications: **none** (a subset of upstream files is compiled; no file
-  content was changed). `ZSTD_LEGACY_SUPPORT=0`, `ZSTD_DISABLE_ASM` and
+  content was changed; the optional `decompress/huf_decompress_amd64.S` is
+  not vendored). `ZSTD_LEGACY_SUPPORT=0`, `ZSTD_DISABLE_ASM` and
   `ZSTD_NO_INTRINSICS` are build-time options only.
 - Used for: SquashFS compression id 6, external initrd with zstd magic.
 
 ## xz-embedded (XZ Embedded)
 
 - Upstream: https://github.com/tukaani-project/xz-embedded
-- Version: upstream git snapshot (the project publishes no version tags)
+- Version: upstream git snapshot (`master`, commit
+  `52f2742ffcc8e19ad8fed94c03b8b16337b28bd0`, 2026-11-20)
 - License: 0BSD (public-domain-equivalent)
 - License file: `third_party/xz/COPYING`
 - Copyright: Lasse Collin, Igor Pavlov
@@ -41,9 +43,9 @@ each upstream project is kept next to its sources.
   - All other vendored xz files are unmodified.
 - Used for: SquashFS compression id 4, external initrd with xz magic.
 
-## LZ4 1.10.0
+## LZ4 1.12.0
 
-- Upstream: https://github.com/lz4/lz4 (tag `v1.10.0`)
+- Upstream: https://github.com/lz4/lz4 (tag `v1.12.0`)
 - License: BSD-2-Clause
 - License file: `third_party/lz4/LICENSE`
 - Copyright: Yann Collet
@@ -101,20 +103,22 @@ pinned by `Cargo.lock`; bump them and re-run the boot `crypto::selftest()`.
 
 | Crate | Version | License | Used for | Upstream |
 |---|---|---|---|---|
-| `md4` | 0.10.2 | MIT OR Apache-2.0 | CIFS NTLM NT hash (`crypto::md4`) | https://github.com/RustCrypto/hashes |
-| `md-5` | 0.10.6 | MIT OR Apache-2.0 | MD5 digest / HMAC-MD5 inner (`crypto::md5`) | https://github.com/RustCrypto/hashes |
-| `sha2` | 0.10.9 | MIT OR Apache-2.0 | SHA-256 digest / HMAC-SHA256 (`crypto::sha256`) | https://github.com/RustCrypto/hashes |
-| `hmac` | 0.12.1 | MIT OR Apache-2.0 | RFC 2104 HMAC (`crypto::hmac_md5`, `hmac_sha256`) | https://github.com/RustCrypto/MACs |
+| `md4` | 0.11.0 | MIT OR Apache-2.0 | CIFS NTLM NT hash (`crypto::md4`) | https://github.com/RustCrypto/hashes |
+| `md-5` | 0.11.0 | MIT OR Apache-2.0 | MD5 digest / HMAC-MD5 inner (`crypto::md5`) | https://github.com/RustCrypto/hashes |
+| `sha2` | 0.11.3 | MIT OR Apache-2.0 | SHA-256 digest / HMAC-SHA256 (`crypto::sha256`) | https://github.com/RustCrypto/hashes |
+| `hmac` | 0.13.0 | MIT OR Apache-2.0 | RFC 2104 HMAC (`crypto::hmac_md5`, `hmac_sha256`) | https://github.com/RustCrypto/MACs |
 | `aes` | 0.9.4 | MIT OR Apache-2.0 | AES-128 block cipher, fixslice portable backend | https://github.com/RustCrypto/block-ciphers |
-| `rand_chacha` | 0.3.1 | MIT OR Apache-2.0 | Global RNG: ChaCha12 (`rand.rs`) | https://github.com/rust-random/rand |
-| `rand_core` | 0.6.4 | MIT OR Apache-2.0 | `RngCore` / `SeedableRng` traits for the RNG | https://github.com/rust-random/rand |
-| `spin` | 0.9.9 | MIT OR Apache-2.0 | no_std spin lock guarding the RNG state | https://github.com/mvdnes/spin-rs |
+| `rand_chacha` | 0.10.1 | MIT OR Apache-2.0 | Global RNG: ChaCha20 (`rand.rs`) | https://github.com/rust-random/rand |
+| `rand_core` | 0.10.1 | MIT OR Apache-2.0 | `Rng` / `SeedableRng` traits for the RNG | https://github.com/rust-random/rand |
+| `spin` | 0.12.3 | MIT | no_std spin lock guarding the RNG state | https://github.com/mvdnes/spin-rs |
 
-Transitive (pulled in by the above, same license family): `cipher` 0.5.2,
-`crypto-common` 0.1.x, `digest` 0.10.x, `block-buffer` 0.10.x, `hybrid-array`,
-`typenum`, `subtle`, `inout`, `cfg-if`, `cpufeatures`, `libc` (build-only),
-`ppv-lite86` 0.2.21 (ChaCha vector backend; falls back to its generic
-pure-integer path on this target), `lock_api` (build-only helper for `spin`).
+Transitive (pulled in by the above, same license family): `cipher` 0.5.3,
+`crypto-common` 0.2.2, `digest` 0.11.3, `block-buffer` 0.12.3, `hybrid-array`
+0.4.16, `typenum` 1.20.1, `ctutils` 0.4.9, `cmov` 0.5.4, `inout` 0.2.6,
+`cfg-if` 1.0.5, `cpubits` 0.1.1, `cpufeatures` 0.3.2, `libc` 0.2.192
+(build-only), `ppv-lite86` 0.2.21 (ChaCha vector backend; falls back to its
+generic pure-integer path on this target), `zerocopy` / `zerocopy-derive`
+0.8.66, `proc-macro2` / `quote` / `syn` / `unicode-ident` (build-only).
 
 Modifications: **none** — the crates are used as published. WenOS code only wraps
 them (`rust/wenkernel-sys/src/crypto.rs`) to keep the one-shot `&[u8]` API and the
