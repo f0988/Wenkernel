@@ -388,10 +388,6 @@ static uint64_t* leaf_entry_in(uint64_t root_phys, uint64_t virt) {
     return &pt[(virt >> 12) & 0x1FF];
 }
 
-static uint64_t* leaf_entry(uint64_t virt) {
-    return leaf_entry_in(0, virt);
-}
-
 /* ---- M17: transparent huge pages (2 MiB PMD leaves) ---- */
 
 static unsigned long long s_huge_pages = 0;
