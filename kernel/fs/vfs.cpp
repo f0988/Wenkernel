@@ -1541,16 +1541,6 @@ static int parse_self_fd_path(const char* abs) {
     return (int)fd;
 }
 
-static bool proc_self_fd_path(const char* abs, char* out, uint64_t cap) {
-    const int fd = parse_self_fd_path(abs);
-    if (fd < 0) return false;
-    FileObj* fo = (FileObj*)fd_get(fd);
-    if (!fo || fo->kind != KIND_FILE || !fo->path[0]) return false;
-    if ((uint64_t)str_len(fo->path) + 1 > cap) return false;
-    str_cpy(out, fo->path);
-    return true;
-}
-
 /* 按 fd 的 inode 在挂载表里反查它所在的挂载点路径：O_PATH fd 打开的是挂载点
  * 根（例如 /dev），fo->path 可能已过时，但 inode 反查总能对到当前槽位。 */
 static bool fd_inode_mount_path(FileObj* fo, char* out, uint64_t cap) {
