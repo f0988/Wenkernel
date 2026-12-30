@@ -31,7 +31,6 @@ NsProxy s_proxies[kMaxNsObjects * 2];
 NsProxy g_default_proxy;
 bool s_ready = false;
 u64 s_next_id = 4026531900ULL;
-u64 s_next_proxy_id; /* 保留：proxy 本身没有 id */
 
 void zero(void* p, unsigned long n) {
     unsigned char* b = static_cast<unsigned char*>(p);
