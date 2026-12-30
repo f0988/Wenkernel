@@ -10,7 +10,7 @@
 #define XZ_CONFIG_H
 
 /*
- * WenOS modification: this copy of the upstream userspace config enables the
+ * WenKernel modification: this copy of the upstream userspace config enables the
  * checks and BCJ filters needed for real-world initramfs/squashfs images.
  * CRC64 is the xz CLI default and SHA-256 is permitted by the format, so both
  * are compiled in; XZ_DEC_ANY_CHECK keeps unknown check types decodable

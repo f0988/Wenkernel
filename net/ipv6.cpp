@@ -1311,14 +1311,14 @@ int ipv6_selftest() {
     bool echo_ok = false;
     const int raw = icmpv6_open();
     if (raw >= 0) {
-        uint8_t request[16];
+        uint8_t request[17];
         memset(request, 0, sizeof(request));
         request[0] = 128; /* echo request */
         request[4] = 0x12; /* id */
         request[5] = 0x34;
         request[6] = 0x00; /* seq */
         request[7] = 0x01;
-        memcpy(request + 8, "wenos-v6", 8);
+        memcpy(request + 8, "wenkernel", 9);
         Ipv6Address loopback{};
         loopback.bytes[kIpv6AddrLen - 1] = 1;
         if (icmpv6_sendto(raw, loopback, request, sizeof(request), -1) == 0) {
@@ -1328,7 +1328,7 @@ int ipv6_selftest() {
             if (icmpv6_recvfrom(raw, &src, nullptr, reply, sizeof(reply),
                                 &out_len, 2000) == 0) {
                 echo_ok = out_len == sizeof(request) && reply[0] == 129 &&
-                          memcmp(reply + 4, request + 4, 12) == 0 &&
+                          memcmp(reply + 4, request + 4, sizeof(request) - 4) == 0 &&
                           ipv6_is_loopback(src);
             }
         }
@@ -1385,14 +1385,14 @@ int ipv6_selftest() {
             const Ipv6Address gateway = wire_cfg->gateway;
             const int sock = icmpv6_open();
             if (sock >= 0) {
-                uint8_t request[16];
+                uint8_t request[17];
                 memset(request, 0, sizeof(request));
                 request[0] = 128; /* echo request */
                 request[4] = 0x57; /* id */
                 request[5] = 0x36;
                 request[6] = 0x00; /* seq */
                 request[7] = 0x02;
-                memcpy(request + 8, "wenos-p6", 8);
+                memcpy(request + 8, "wenkernel", 9);
                 wire_ran = true;
                 wire_ok = false;
                 if (icmpv6_sendto(sock, gateway, request, sizeof(request),
@@ -1404,7 +1404,7 @@ int ipv6_selftest() {
                                         sizeof(reply), &out_len, 3000) == 0) {
                         wire_ok = out_len == sizeof(request) &&
                                   reply[0] == 129 &&
-                                  memcmp(reply + 4, request + 4, 12) == 0 &&
+                                  memcmp(reply + 4, request + 4, sizeof(request) - 4) == 0 &&
                                   ipv6_equal(src, gateway);
                     }
                 }

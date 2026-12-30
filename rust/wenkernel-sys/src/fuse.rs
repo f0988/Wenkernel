@@ -15,7 +15,7 @@ use crate::fsabi::{
     NODE_SOCKET, NODE_SYMLINK,
 };
 
-const FUSE_MAGIC: u64 = 0x5745_4e4f_5346_5553; // "WENOSFUS"
+const FUSE_MAGIC: u64 = 0x5745_4E4B_4552_4E46; // "WENKERNF"
 const FUSE_ROOT_ID: u64 = 1;
 const VFS_NAME_MAX: usize = 256;
 

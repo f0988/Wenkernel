@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Rust 内核组件与 C++ 内存子系统之间的 C ABI 桥。
- * Rust 侧（wenos-sys 内核堆分配器）经此按页申请物理内存并取得直接映射地址。 */
+ * Rust 侧（wenkernel-sys 内核堆分配器）经此按页申请物理内存并取得直接映射地址。 */
 
 #include "config/serial.h"
 #include "kernel/mm/pmm.h"

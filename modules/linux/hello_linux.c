@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
 
-#ifdef WENOS_KO_STANDALONE
+#ifdef WENKERNEL_KO_STANDALONE
 #include "linux_module_shim.h"
 #else
 #include <linux/module.h>
@@ -14,13 +14,13 @@
 #include <linux/delay.h>
 #endif
 
-#ifdef WENOS_KO_STANDALONE
+#ifdef WENKERNEL_KO_STANDALONE
 /* Linux 的 module.h 会为每个模块生成 __this_module；standalone 在这里补。
  * name 偏移与 shim 的 struct module 前缀一致。 */
 DEFINE_THIS_MODULE("wenko_hello");
 
 MODULE_INFO(name, "wenko_hello");
-MODULE_INFO(vermagic, "7.5.0-wenos SMP preempt mod_unload");
+MODULE_INFO(vermagic, "7.5.0-wenkernel SMP preempt mod_unload");
 #endif
 
 static int wenko_count = 42;
@@ -98,4 +98,4 @@ module_init(wenko_hello_init);
 module_exit(wenko_hello_exit);
 
 MODULE_LICENSE("GPL");
-MODULE_DESCRIPTION("WenOS Linux .ko loader acceptance module");
+MODULE_DESCRIPTION("WenKernel Linux .ko loader acceptance module");

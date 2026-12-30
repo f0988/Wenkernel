@@ -409,7 +409,7 @@ const SYSCTL_NODES: &[SysctlNode] = &[
     SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"modprobe", kind: SysctlKind::Str, writable: true, default: b"/sbin/modprobe\n", live: SysctlLive::None },
     /* M36：systemd 启动早期会读的只读 kernel 节点（缺失时 open 返回 -ENOENT，
      * systemd 只能回退或打警告）。 */
-    SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"osrelease", kind: SysctlKind::Str, writable: false, default: b"6.6.0-wenos\n", live: SysctlLive::None },
+    SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"osrelease", kind: SysctlKind::Str, writable: false, default: b"6.6.0-wenkernel\n", live: SysctlLive::None },
     SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"version", kind: SysctlKind::Str, writable: false, default: b"#1 SMP\n", live: SysctlLive::None },
     SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"printk_devkmsg", kind: SysctlKind::Str, writable: true, default: b"ratelimit\n", live: SysctlLive::None },
     SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"cap_last_cap", kind: SysctlKind::Int, writable: false, default: b"40\n", live: SysctlLive::None },
@@ -768,7 +768,7 @@ fn content(ino: u64) -> Option<Vec<u8>> {
     let mut s = String::new();
     match FILES[i] {
         b"version" => {
-            let _ = s.push_str("WenKernel 6.6.0-wenos (wenkernel@wenkernel) #1 SMP x86_64\n");
+            let _ = s.push_str("WenKernel 6.6.0-wenkernel (wenkernel@wenkernel) #1 SMP x86_64\n");
         }
         b"cmdline" => {
             let p = unsafe { wenkernel_kernel_cmdline() };
@@ -861,7 +861,7 @@ fn content(ino: u64) -> Option<Vec<u8>> {
         }
         b"cpuinfo" => {
             let _ = s.push_str(
-                "processor\t: 0\nvendor_id\t: WenOS\nmodel name\t: WenOS Virtual CPU\n\n",
+                "processor\t: 0\nvendor_id\t: WenKernel\nmodel name\t: WenKernel Virtual CPU\n\n",
             );
         }
         b"filesystems" => {

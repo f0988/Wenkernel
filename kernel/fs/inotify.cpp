@@ -467,8 +467,8 @@ bool inotify_selftest() {
     int step = 1;
     bool ok = false;
     const uint32_t mask = kInCreate | kInDelete | kInModify | kInDeleteSelf;
-    const char* const kPath = "/.wenos-inotify-selftest";
-    const char* const kName = ".wenos-inotify-selftest";
+    const char* const kPath = "/.wenkernel-inotify-selftest";
+    const char* const kName = ".wenkernel-inotify-selftest";
     /* 每一步编号，失败时打印停在哪一步：启动链里没有交互，只能靠日志。 */
     do {
         if (inotify_inst_create(0, &slot) != 0 || slot < 0) break;

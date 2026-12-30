@@ -548,7 +548,7 @@ bool keyring_selftest() {
 
     static const char kPayload1[] = "abc";
     static const char kType[] = "user";
-    static const char kDesc[] = "wenos-key-selftest";
+    static const char kDesc[] = "wenkernel-key-selftest";
 
     /* add_key：新键。 */
     Key* k = find_in_ring(session, kType, kDesc);

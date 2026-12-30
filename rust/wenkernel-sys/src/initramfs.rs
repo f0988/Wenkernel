@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! WenOS initramfs —— 解析 cpio "newc"(SVR4) 归档并填充 tmpfs 根（Rust）。
+//! WenKernel initramfs —— 解析 cpio "newc"(SVR4) 归档并填充 tmpfs 根（Rust）。
 
 
 use alloc::vec::Vec;

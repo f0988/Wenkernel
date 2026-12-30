@@ -340,7 +340,7 @@ void task_exit(sched::Task* t) {
     }
 }
 
-/* 契约（与 rust/wenos-sys/src/syscall.rs 的 cgroup_fork_allowed 一致）：
+/* 契约（与 rust/wenkernel-sys/src/syscall.rs 的 cgroup_fork_allowed 一致）：
  * 返回 0 = 允许 fork；返回负 errno（-EAGAIN） = 拒绝。
  * 曾写成 bool 语义（1=允许 / 0=拒绝），而 Rust 侧按 `== 0` 判定允许，
  * 两边相反 → 所有 fork/vfork/clone 恒被拦成 -EAGAIN，用户态 busybox init

@@ -1,3 +1,3 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-echo "hello from WenOS initramfs"
+echo "hello from WenKernel initramfs"

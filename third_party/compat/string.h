@@ -7,7 +7,7 @@
  * with GCC's hosted headers kept out of the build.
  *
  * This file is original glue (not vendored); it is licensed under the same
- * terms as the rest of WenOS.
+ * terms as the rest of WenKernel.
  */
 #ifndef WENKERNEL_COMPAT_STRING_H
 #define WENKERNEL_COMPAT_STRING_H

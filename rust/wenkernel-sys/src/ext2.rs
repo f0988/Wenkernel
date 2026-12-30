@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! WenOS ext2 —— 只读 ext2 文件系统后端
+//! WenKernel ext2 —— 只读 ext2 文件系统后端
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::vec;
@@ -5315,7 +5315,7 @@ fn ref_inode_seed(uuid: &[u8], ino: u64, generation: u32) -> u32 {
 
 /// 构造自测用的内存镜像（2 MiB 最小 ext4 卷）。
 fn csum_img_build() -> Vec<u8> {
-    let uuid: &[u8; 16] = b"WenOS-ext4-csum!";
+    let uuid: &[u8; 16] = b"WenKernel-ext4-1";
     let mut img = vec![0u8; IMG_BLK_SIZE * IMG_BLOCKS];
 
     /* ---- 超级块（偏移 1024，1024 字节）---- */
@@ -5669,7 +5669,7 @@ fn xattr_format_selftest() -> bool {
 /// 返回 1 PASS / 0 FAIL / -1 SKIP。
 #[unsafe(no_mangle)]
 pub extern "C" fn wenkernel_ext4_csum_selftest() -> i32 {
-    let uuid: &[u8; 16] = b"WenOS-ext4-csum!";
+    let uuid: &[u8; 16] = b"WenKernel-ext4-1";
     /* 纯函数部分先跑：不依赖任何设备，失败即 FAIL。 */
     if !revoke_parse_selftest() {
         crate::klog!("[ext4] csum self-test: FAIL (revoke parse)");

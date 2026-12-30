@@ -2318,7 +2318,7 @@ fn format(blk: u32, total: u64, spc: u64, force32: bool) -> Result<u32, i32> {
     bs[0] = 0xEB;
     bs[1] = 0x3C;
     bs[2] = 0x90;
-    bs[3..11].copy_from_slice(b"WENOS   ");
+    bs[3..11].copy_from_slice(b"WENKERN ");
     wr16(&mut bs, 11, bps as u16);
     bs[13] = spc as u8;
     wr16(&mut bs, 14, reserved as u16);
@@ -2339,7 +2339,7 @@ fn format(blk: u32, total: u64, spc: u64, force32: bool) -> Result<u32, i32> {
         bs[64] = 0x80;
         bs[66] = 0x29;
         wr32(&mut bs, 67, 0x5745_4E4F);
-        bs[71..82].copy_from_slice(b"WENOSTEST  ");
+        bs[71..82].copy_from_slice(b"WENKERNEL  ");
         bs[82..90].copy_from_slice(b"FAT32   ");
     } else {
         wr16(&mut bs, 17, root_entries as u16);
@@ -2348,7 +2348,7 @@ fn format(blk: u32, total: u64, spc: u64, force32: bool) -> Result<u32, i32> {
         bs[36] = 0x80;
         bs[38] = 0x29;
         wr32(&mut bs, 39, 0x5745_4E4F);
-        bs[43..54].copy_from_slice(b"WENOSTEST  ");
+        bs[43..54].copy_from_slice(b"WENKERNEL  ");
         bs[54..62].copy_from_slice(if bits == 16 { b"FAT16   " } else { b"FAT12   " });
     }
     bs[510] = 0x55;

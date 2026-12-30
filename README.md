@@ -15,7 +15,7 @@
 
 ## 构建与运行
 
-WenOS 主要在 Linux/WSL 环境中构建（脚本为 bash），构建入口为 `wbuild.toml`。
+WenKernel 主要在 Linux/WSL 环境中构建（脚本为 bash），构建入口为 `wbuild.toml`。
 
 ### 依赖
 

@@ -733,7 +733,7 @@ int evdev_fd_index(long fd) {
 /* ================= 自测 ================= */
 
 int evdev_selftest() {
-    int index = evdev_register("evdev-selftest", "wenos/selftest", kBusVirtual, 0x0001, 0x0001,
+    int index = evdev_register("evdev-selftest", "wenkernel/selftest", kBusVirtual, 0x0001, 0x0001,
                                0x0001);
     if (index < 0) {
         serial_puts_line("[evdev] selftest detail: register failed");

@@ -4,7 +4,7 @@
 
 /* M11.13：/dev/fuse 内核侧连接。
  *
- * 每个 /dev/fuse 打开文件描述对应一个连接：VFS 后端（rust/wenos-sys/src/fuse.rs）
+ * 每个 /dev/fuse 打开文件描述对应一个连接：VFS 后端（rust/wenkernel-sys/src/fuse.rs）
  * 把 FUSE 请求交给 `wenkernel_fuse_dev_request()`，它把请求排进连接并阻塞当前任务，
  * 直到守护进程从 /dev/fuse read() 取走请求并 write() 回复。
  *

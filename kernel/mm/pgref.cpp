@@ -11,7 +11,7 @@ extern "C" int wenkernel_huge_subpage_release(unsigned long long phys);
 
 /* 物理页引用计数表（M16.1）。
  *
- * 表项是 uint16_t：1M 项 = 2 MiB 常驻 .bss。WenOS 的 pmm 管理上限本身就是
+ * 表项是 uint16_t：1M 项 = 2 MiB 常驻 .bss。WenKernel 的 pmm 管理上限本身就是
  * 1M 页（4 GiB），因此这里按 phys>>12 直接定址，不需要哈希。SMP 下页表本身
  * 没有锁（见 docs/refactor_plan.md 的已知风险段），但 inc/dec 是「读-改-写
  * 单字」，用 __atomic 的比较交换保证不丢更新——引用计数漂移会导致提前释放，

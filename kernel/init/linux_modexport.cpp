@@ -183,7 +183,7 @@ extern "C" void __warn_printk(const char* fmt, ...) {
 }
 
 extern "C" void dump_stack(void) {
-    printk("<4>dump_stack: not implemented in WenOS Linux compat layer\n");
+    printk("<4>dump_stack: not implemented in WenKernel Linux compat layer\n");
 }
 
 /* CONFIG_MODVERSIONS 的 .ko 可能在符号表里留一个未定义的 module_layout
@@ -238,7 +238,7 @@ struct AllocHdr {
     unsigned long long magic;
 };
 
-constexpr unsigned long long kAllocMagic = 0x57454E4F534D4B4DULL; /* "WENOSKM" */
+constexpr unsigned long long kAllocMagic = 0x57454E4B45524E4DULL; /* "WENKERNM" */
 
 inline AllocHdr* header_of(const void* ptr) {
     return reinterpret_cast<AllocHdr*>(

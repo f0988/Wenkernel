@@ -1670,9 +1670,9 @@ extern "C" long long wenkernel_drm_ioctl(int fd, unsigned int req,
         v.major = 1;
         v.minor = 0;
         v.patch = 0;
-        const char name[6] = "wenos";
+        const char name[16] = "wenkernel";
         const char date[5] = "2026";
-        const char desc[15] = "WenOS KMS-lite";
+        const char desc[24] = "WenKernel KMS-lite";
         if (!copy_out(v.name, name, v.name_len < sizeof(name) ? v.name_len : sizeof(name)) ||
             !copy_out(v.date, date, v.date_len < sizeof(date) ? v.date_len : sizeof(date)) ||
             !copy_out(v.desc, desc, v.desc_len < sizeof(desc) ? v.desc_len : sizeof(desc))) {

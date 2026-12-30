@@ -12,8 +12,8 @@ use crate::fsabi::{
 
 /// 卷上超级块魔数（小端 "hsqs"）。
 const SQ_MAGIC: u32 = 0x7371_7368;
-/// 内核侧超级块 magic（沿用 WenOS 各后端的 "WENOS***" 惯例）。
-const SQ_FS_MAGIC: u64 = 0x5745_4e4f_5346_5351; /* "WENOSFSQ" */
+/// 内核侧超级块 magic（沿用 WenKernel 各后端的 "WENKERN*" 惯例）。
+const SQ_FS_MAGIC: u64 = 0x5745_4E4B_4552_4E53; /* "WENKERNS" */
 /// 目录项里最长可上送 VFS 的名字（WENKERNEL_VFS_NAME_MAX - 1）。
 const VFS_NAME_MAX: usize = 256;
 /// 超级块里表示「该表不存在」的 u64。

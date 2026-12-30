@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
-; WenOS M9.3：x87/SSE 状态原语（FXSAVE64/FXRSTOR64）
+; WenKernel M9.3：x87/SSE 状态原语（FXSAVE64/FXRSTOR64）
 ; 约定：所有缓冲区必须 16 字节对齐；这些函数不检查 CPUID。
 ; C++ 侧（arch/x86_64/fpu/fpu.cpp）负责可用性判断与错误计数。
 BITS 64

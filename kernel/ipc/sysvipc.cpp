@@ -37,7 +37,7 @@
 extern "C" unsigned long long wenkernel_timer_frequency(void);
 extern "C" unsigned long long wenkernel_uptime_ticks(void);
 extern "C" long long wenkernel_rtc_boot_epoch(void);
-/* 当前任务 pid（Rust 导出，标准声明在生成物 include/native/wenos.h 里）。 */
+/* 当前任务 pid（Rust 导出，标准声明在生成物 include/native/wenkernel.h 里）。 */
 extern "C" unsigned long long wenkernel_current_pid(void);
 
 namespace wenkernel::ipc {

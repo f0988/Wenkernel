@@ -1,4 +1,4 @@
-# WenOS 文件索引
+# WenKernel 文件索引
 
 > 用途：快速定位模块与文件职责，减少盲目全仓扫描。
 > 约定：新增/删除/重命名文件时，请同步更新本索引；同名 `.h/.cpp` 通常合并为一行（头文件=接口，源文件=实现）。
@@ -213,7 +213,7 @@
 - `modules/wrc_mod.cpp` — WRC resource controller modular implementation.
 - `modules/linux/hello_linux.c` — M29 Linux .ko acceptance module (standalone shim or kbuild).
 - `modules/linux/linux_module_shim.h` — Minimal Linux module ABI shim for headerless standalone .ko builds.
-- `modules/linux/Makefile` — kbuild entry for `WENOS_KO_KDIR` builds.
+- `modules/linux/Makefile` — kbuild entry for `WENKERNEL_KO_KDIR` builds.
 
 ## net
 
@@ -275,7 +275,7 @@
 - `third_party/compat/` — Freestanding `<string.h>`/`<stdlib.h>` and malloc/calloc/free bridge to the Rust kernel heap.
 - `third_party/lz4/` — LZ4 1.12.0 (BSD-2-Clause); `LZ4_decompress_safe` for raw blocks and Linux legacy frames.
 - `third_party/zstd/` — zstd 1.6.0 (BSD-3-Clause) decode-only subset: top-level `zstd.h` + `zstd_errors.h` (both included by the decoder sources), `common/`, `decompress/`; `ZSTD_LEGACY_SUPPORT=0` so `legacy/` is not vendored.
-- `third_party/xz/` — xz-embedded (0BSD) stream/block decoder; `xz_config.h` adapted for WenOS (see `THIRD_PARTY_NOTICES.md`).
+- `third_party/xz/` — xz-embedded (0BSD) stream/block decoder; `xz_config.h` adapted for WenKernel (see `THIRD_PARTY_NOTICES.md`).
 
 ## tools
 
@@ -283,7 +283,7 @@
 - `tools/wbuild/alpine.sh` — Alpine second-stage cpio boot layer.
 - `tools/wbuild/iso.sh` — Build hybrid BIOS+EFI ISO.
 - `tools/wbuild/module.sh` — Compile a native kernel module (ELF64 ET_REL, `-mcmodel=large`).
-- `tools/wbuild/linux_module.sh` — Build a Linux-ABI `.ko` test module (standalone shim or `WENOS_KO_KDIR` kbuild).
+- `tools/wbuild/linux_module.sh` — Build a Linux-ABI `.ko` test module (standalone shim or `WENKERNEL_KO_KDIR` kbuild).
 - `tools/wbuild/qemu.sh` — QEMU launch; the only implementation of all env-var switches.
 - `tools/wbuild/qemu-launcher.c` — QEMU launch helper (host side).
 - `tools/mkbzimage.c` — Wrap the kernel into a Linux bzImage.
@@ -326,4 +326,4 @@
 - `initramfs/bin/hello-dyn` — Prebuilt dynamic-link acceptance program.
 - `initramfs/bin/hello-glibc` — Prebuilt glibc acceptance program.
 - `initramfs/lib/ld-musl-x86_64.so.1` — Prebuilt musl dynamic linker.
-- `initramfs/opt/wenos/bin/not-elf.txt` — Non-ELF rejection test sample.
+- `initramfs/opt/wenkernel/bin/not-elf.txt` — Non-ELF rejection test sample.

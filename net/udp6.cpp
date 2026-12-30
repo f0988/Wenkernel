@@ -253,7 +253,7 @@ void udp6_input(const Ipv6Address& src, const Ipv6Address& dst,
 
 int udp6_selftest() {
     if (!s_initialized) return -1;
-    const char* payload = "wenos-ipv6-udp";
+    const char* payload = "wenkernel-ipv6-udp";
     const unsigned payload_len = 14;
 
     const int server = udp6_open();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! WenOS tmpfs —— 内存文件系统后端（Rust）。
+//! WenKernel tmpfs —— 内存文件系统后端（Rust）。
 //!
 //! 以 C ABI 操作表注册到 C++ 的 VFS 核心。节点存放在 `Vec<Node>` 中，
 //! inode 号即数组下标（0 为哨兵，根目录为 1）。

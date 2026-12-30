@@ -303,7 +303,7 @@ links = ["wrc_ko"]
 # ---------------------------------------------------------------------------
 # M29：Linux ABI .ko 验收模块（wenko_hello.ko）
 #
-# 默认 standalone 垫片构建（不需要内核构建树）；设置 WENOS_KO_KDIR 后
+# 默认 standalone 垫片构建（不需要内核构建树）；设置 WENKERNEL_KO_KDIR 后
 # 走真 kbuild。环境变量不进指纹，切换后需要 `wbuild build --force`。
 # 该 .ko 同时嵌入内核（启动自测）与 initramfs（/lib/modules 供 insmod 实测）。
 # ---------------------------------------------------------------------------

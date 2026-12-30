@@ -493,7 +493,7 @@ bool selftest() {
 
 } // namespace wenkernel::net
 
-/* M11.5：sysfs（rust/wenos-sys/src/sysfs.rs）查询网络接口表的 C 桥。
+/* M11.5：sysfs（rust/wenkernel-sys/src/sysfs.rs）查询网络接口表的 C 桥。
  * MAC 由 mac_to_string 格式化成 "xx:xx:xx:xx:xx:xx"。 */
 extern "C" unsigned wenkernel_net_if_count(void) {
     return wenkernel::net::if_count();

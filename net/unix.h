@@ -9,9 +9,9 @@
  * 支持普通路径名与 abstract namespace（首字节为 0）。
  *
  * 已知偏差（M10.8）：
- * - stat() 绑定路径名返回 -ENOENT（WenOS 内核名字空间表，tmpfs 无 S_IFSOCK）。
+ * - stat() 绑定路径名返回 -ENOENT（WenKernel 内核名字空间表，tmpfs 无 S_IFSOCK）。
  * - 发送端未绑定时 recvfrom 源地址为空 sockaddr_un（Linux 会 autobind 到
- *   abstract 名字如 "\0%05d"；WenOS 不 autobind，文档记为偏差）。
+ *   abstract 名字如 "\0%05d"；WenKernel 不 autobind，文档记为偏差）。
  * - close 监听套接字时释放名字空间条目（Linux 保留文件系统节点直到 unlink）。
  *
  * 句柄编码：0x300..0x31F = AF_UNIX 端点（32 个槽，与 UDP 0x100/TCP 0x200 并列，
@@ -37,7 +37,7 @@ int unix_bind(int id, const char* path, unsigned path_len);
  * stream 监听器返回 -ECONNREFUSED；dgram 连到非 dgram 目标返回 -EPROTOTYPE。
  * stream 连接在 connect 返回前即建立服务端侧端点并入队待 accept，因此客户端可在
  * accept 之前 write 而不丢数据。dgram 的 connect 仅记忆目标名，send 投递到目标的
- * 接收通道；WenOS 不做 autobind（见文件头偏差列表）。 */
+ * 接收通道；WenKernel 不做 autobind（见文件头偏差列表）。 */
 int unix_connect(int id, const char* path, unsigned path_len);
 
 /* M10.8 路径名 listen：仅 stream 型支持，dgram 返回 -EOPNOTSUPP；未绑定返回

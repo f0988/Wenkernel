@@ -452,7 +452,7 @@ int mqueue_notify(int slot, long long notify, long long signo) {
 
 bool selftest() {
     int slot = -1;
-    if (mqueue_open("/wenos-mq-selftest", kOCreat | 02 /* O_RDWR */, nullptr, 0,
+    if (mqueue_open("/wenkernel-mq-selftest", kOCreat | 02 /* O_RDWR */, nullptr, 0,
                     &slot) != 0) {
         return false;
     }
@@ -461,32 +461,32 @@ bool selftest() {
     }
     /* 同名再次 open（不带 O_EXCL）应成功并复用同一队列。 */
     int again = -1;
-    if (mqueue_open("/wenos-mq-selftest", 02, nullptr, 0, &again) != 0 ||
+    if (mqueue_open("/wenkernel-mq-selftest", 02, nullptr, 0, &again) != 0 ||
         again != slot) {
         mqueue_close(slot);
-        mqueue_unlink("/wenos-mq-selftest");
+        mqueue_unlink("/wenkernel-mq-selftest");
         return false;
     }
     mqueue_close(again);
     /* O_EXCL 撞名必须失败。 */
     int dup = -1;
-    if (mqueue_open("/wenos-mq-selftest", kOCreat | kOExcl | 02, nullptr, 0,
+    if (mqueue_open("/wenkernel-mq-selftest", kOCreat | kOExcl | 02, nullptr, 0,
                     &dup) >= 0) {
         mqueue_close(dup);
         mqueue_close(slot);
-        mqueue_unlink("/wenos-mq-selftest");
+        mqueue_unlink("/wenkernel-mq-selftest");
         return false;
     }
     const char low[] = "low";
     const char high[] = "high";
     if (mqueue_send(slot, low, 3, 1) != 0) {
         mqueue_close(slot);
-        mqueue_unlink("/wenos-mq-selftest");
+        mqueue_unlink("/wenkernel-mq-selftest");
         return false;
     }
     if (mqueue_send(slot, high, 4, 9) != 0) {
         mqueue_close(slot);
-        mqueue_unlink("/wenos-mq-selftest");
+        mqueue_unlink("/wenkernel-mq-selftest");
         return false;
     }
     /* 高优先级先出队。 */
@@ -496,19 +496,19 @@ bool selftest() {
     if (mqueue_receive(slot, buf, sizeof(buf), &len, &prio) != 0 || prio != 9 ||
         len != 4) {
         mqueue_close(slot);
-        mqueue_unlink("/wenos-mq-selftest");
+        mqueue_unlink("/wenkernel-mq-selftest");
         return false;
     }
     if (mqueue_receive(slot, buf, sizeof(buf), &len, &prio) != 0 || prio != 1 ||
         len != 3) {
         mqueue_close(slot);
-        mqueue_unlink("/wenos-mq-selftest");
+        mqueue_unlink("/wenkernel-mq-selftest");
         return false;
     }
     /* 空队列必须返 -EAGAIN（Rust 侧据此阻塞重试）。 */
     if (mqueue_receive(slot, buf, sizeof(buf), &len, &prio) >= 0) {
         mqueue_close(slot);
-        mqueue_unlink("/wenos-mq-selftest");
+        mqueue_unlink("/wenkernel-mq-selftest");
         return false;
     }
     /* 属性：maxmsg/msgsize 是默认值，curmsgs 归零。 */
@@ -518,21 +518,21 @@ bool selftest() {
         get64(attr, 16) != (unsigned long long)kMqMaxMsgSize ||
         get64(attr, 24) != 0) {
         mqueue_close(slot);
-        mqueue_unlink("/wenos-mq-selftest");
+        mqueue_unlink("/wenkernel-mq-selftest");
         return false;
     }
     /* 超长消息被拒。 */
     if (mqueue_send(slot, buf, (unsigned long long)kMqMaxMsgSize + 1, 0) >= 0) {
         mqueue_close(slot);
-        mqueue_unlink("/wenos-mq-selftest");
+        mqueue_unlink("/wenkernel-mq-selftest");
         return false;
     }
-    if (mqueue_unlink("/wenos-mq-selftest") != 0) {
+    if (mqueue_unlink("/wenkernel-mq-selftest") != 0) {
         mqueue_close(slot);
         return false;
     }
     /* unlink 后名字消失。 */
-    if (mqueue_open("/wenos-mq-selftest", 02, nullptr, 0, &again) >= 0) {
+    if (mqueue_open("/wenkernel-mq-selftest", 02, nullptr, 0, &again) >= 0) {
         mqueue_close(again);
         mqueue_close(slot);
         return false;

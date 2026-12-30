@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
-; WenOS - 进入用户态（M7）
+; WenKernel - 进入用户态（M7）
 ; void uspace_enter_asm(uint64_t entry /*rdi*/, uint64_t stack /*rsi*/, uint64_t fs_base /*rdx*/)
 ; 设置 IA32_FS_BASE 后构造 ring0->ring3 的 iretq 帧并切换。
 BITS 64

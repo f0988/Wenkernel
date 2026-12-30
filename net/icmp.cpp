@@ -329,7 +329,7 @@ int icmp_selftest() {
 
     /* loopback ping：发 echo request，收到的队列里先有 request 副本、
      * 后有内核代答的 reply；跳过 request 直到 type==0。 */
-    const char payload[] = "wenos-icmp-ping";
+    const char payload[] = "wenkernel-icmp-ping";
     uint8_t request[kIcmpEchoHeaderLen + sizeof(payload)];
     memset(request, 0, sizeof(request));
     request[0] = kIcmpTypeEchoRequest;

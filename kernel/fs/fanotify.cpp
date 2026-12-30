@@ -394,7 +394,7 @@ bool fanotify_selftest() {
         return false;
     }
     /* 标记一个临时文件，然后打开它 -> 必须收到 FAN_OPEN。 */
-    const char* path = "/.wenos-fanotify-selftest";
+    const char* path = "/.wenkernel-fanotify-selftest";
     if (vfs_create(path, WENKERNEL_NODE_FILE) < 0) {
         fanotify_inst_release(slot);
         return false;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! WenOS devfs —— `/dev` 字符设备后端雏形（Rust）。
+//! WenKernel devfs —— `/dev` 字符设备后端雏形（Rust）。
 //!
 //! 设备来自内核内静态表；设备 inode 号 = 表下标 + 2（inode 1 为根目录）。
 //! 读写语义按设备分派：null/zero/full/console/tty。

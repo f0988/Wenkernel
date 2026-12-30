@@ -23,7 +23,7 @@
 #endif
 
 /* Linux 的 struct module 随版本变化且很大；垫片只保留 THIS_MODULE->name
- * 会读到的前缀，其余用填充。WenOS 加载器把整段当不透明数据。 */
+ * 会读到的前缀，其余用填充。WenKernel 加载器把整段当不透明数据。 */
 struct module {
     unsigned int state;
     unsigned int pad0;

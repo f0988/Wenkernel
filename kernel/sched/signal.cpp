@@ -711,7 +711,7 @@ extern "C" long long wenkernel_signal_sigreturn(void* frame) {
     return (long long)f->rax;
 }
 
-/* ---- C 桥（rust/wenos-sys 调用） ---- */
+/* ---- C 桥（rust/wenkernel-sys 调用） ---- */
 extern "C" long long wenkernel_signal_action(long long sig, const void* act, void* oldact) {
     Task* t = current();
     if (!t || !t->sighand) return -3; /* -ESRCH */

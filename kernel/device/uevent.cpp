@@ -235,8 +235,8 @@ int uevent_selftest() {
         net::netlink_close(id);
         return 0;
     }
-    const int delivered = uevent_emit("add", "/devices/virtual/wenos-test",
-                                      "wenos", "test0", 240, 7, "misc",
+    const int delivered = uevent_emit("add", "/devices/virtual/wenkernel-test",
+                                      "wenkernel", "test0", 240, 7, "misc",
                                       nullptr, 3);
     if (delivered < 1) {
         serial_puts_line("[uevent] selftest detail: broadcast not delivered");
@@ -249,10 +249,10 @@ int uevent_selftest() {
     const int rc = net::netlink_recv(id, buf, sizeof(buf), &out_len, 0);
     bool ok = rc > 0 && out_len > 0 && out_len <= sizeof(buf);
     if (ok) {
-        ok = contains(buf, out_len, "add@/devices/virtual/wenos-test") &&
+        ok = contains(buf, out_len, "add@/devices/virtual/wenkernel-test") &&
              contains(buf, out_len, "ACTION=add") &&
-             contains(buf, out_len, "DEVPATH=/devices/virtual/wenos-test") &&
-             contains(buf, out_len, "SUBSYSTEM=wenos") &&
+             contains(buf, out_len, "DEVPATH=/devices/virtual/wenkernel-test") &&
+             contains(buf, out_len, "SUBSYSTEM=wenkernel") &&
              contains(buf, out_len, "MAJOR=240") &&
              contains(buf, out_len, "MINOR=7") &&
              contains(buf, out_len, "DEVNAME=test0") &&

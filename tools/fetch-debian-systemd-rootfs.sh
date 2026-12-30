@@ -78,9 +78,9 @@ if [[ ! -s "${TREE}/etc/machine-id" ]]; then
     od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > "${TREE}/etc/machine-id"
     printf '\n' >> "${TREE}/etc/machine-id"
 fi
-printf 'wenos-systemd\n' > "${TREE}/etc/hostname"
+printf 'wenkernel-systemd\n' > "${TREE}/etc/hostname"
 cat > "${TREE}/etc/hosts" <<'EOF'
-127.0.0.1	localhost wenos-systemd
+127.0.0.1	localhost wenkernel-systemd
 ::1		localhost ip6-localhost ip6-loopback
 EOF
 cat > "${TREE}/etc/resolv.conf" <<'EOF'
@@ -96,7 +96,7 @@ sed -i 's/^root:[*!]:/root::/' "${TREE}/etc/shadow" 2>/dev/null || true
 # /sys/class/tty/tty1 生成；本内核的 udev 面还在补（见 docs/systemd_minimal.md），
 # 这里把 BindsTo/After 清空，只保留 /dev/tty1 存在性条件——devfs 始终提供它。
 mkdir -p "${TREE}/etc/systemd/system/getty@tty1.service.d"
-cat > "${TREE}/etc/systemd/system/getty@tty1.service.d/10-wenos.conf" <<'EOF'
+cat > "${TREE}/etc/systemd/system/getty@tty1.service.d/10-wenkernel.conf" <<'EOF'
 [Unit]
 # dev-tty1.device 由 udev 生成；devfs 保证 /dev/tty1 始终存在，因此不绑定设备单元。
 BindsTo=
@@ -115,9 +115,9 @@ ln -sf /lib/systemd/system/serial-getty@.service \
 
 # ---- QEMU user-net 静态配置 ----
 mkdir -p "${TREE}/etc/systemd/system"
-cat > "${TREE}/etc/systemd/system/wenos-net.service" <<'EOF'
+cat > "${TREE}/etc/systemd/system/wenkernel-net.service" <<'EOF'
 [Unit]
-Description=WenOS QEMU user-net static configuration
+Description=WenKernel QEMU user-net static configuration
 After=network-pre.target
 Before=network.target
 Wants=network.target
@@ -131,8 +131,8 @@ ExecStart=/bin/sh -c 'ip link set lo up; ip link set eth0 up; ip addr add 10.0.2
 WantedBy=multi-user.target
 EOF
 mkdir -p "${TREE}/etc/systemd/system/multi-user.target.wants"
-ln -sf /etc/systemd/system/wenos-net.service \
-    "${TREE}/etc/systemd/system/multi-user.target.wants/wenos-net.service"
+ln -sf /etc/systemd/system/wenkernel-net.service \
+    "${TREE}/etc/systemd/system/multi-user.target.wants/wenkernel-net.service"
 
 # ---- 首轮 bring-up 的降噪：屏蔽需要 device-mapper 的 e2scrub ----
 # e2scrub_reap.service 在没有 LVM/快照的 virtio 盘上会失败，污染

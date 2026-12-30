@@ -33,7 +33,7 @@ namespace {
 
 /* 1M slot（4 GiB swap 上限）；位图 128 KiB 驻 .bss。 */
 constexpr unsigned kSwapMaxSlots = 1u << 20;
-constexpr uint64_t kSwapMagic = 0x3150575353454E57ULL; /* "WENOSWP1" 小端 */
+constexpr uint64_t kSwapMagic = 0x314E52454B4E4557ULL; /* "WENKERN1" 小端 */
 
 unsigned s_blk = 0;
 bool s_active = false;

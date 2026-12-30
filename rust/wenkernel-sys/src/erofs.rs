@@ -1365,8 +1365,8 @@ fn build_image() -> Option<Vec<u8>> {
     put_u32(&mut img, sb + 0x24, T_NBLOCKS as u32)?; // 0x24 blocks
     put_u32(&mut img, sb + 0x28, T_META_BLK as u32)?; // 0x28 meta_blkaddr
     put_u32(&mut img, sb + 0x2C, 10)?; // 0x2C xattr_blkaddr（本镜像无 xattr）
-    put(&mut img, sb + 0x30, b"wenkernel-erofs-img\0")?; // 0x30 uuid（16B）
-    put(&mut img, sb + 0x40, b"WenOS-EROFS\0\0\0\0\0")?; // 0x40 volume_name（16B）
+    put(&mut img, sb + 0x30, b"wenkernel-erofs\0")?; // 0x30 uuid（16B）
+    put(&mut img, sb + 0x40, b"WenKernel-EROFS\0")?; // 0x40 volume_name（16B）
     put_u32(&mut img, sb + 0x50, INCOMPAT_CHUNKED_FILE)?; // 0x50 feature_incompat
     put_u16(&mut img, sb + 0x54, 0)?; // 0x54 is_compressed
     put_u16(&mut img, sb + 0x56, 0)?; // 0x56 extra_devices

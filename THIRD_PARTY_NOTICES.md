@@ -10,7 +10,7 @@ each upstream project is kept next to its sources.
 
 - Upstream: https://github.com/facebook/zstd (tag `v1.6.0`)
 - License: BSD-3-Clause (upstream is dual-licensed BSD-3-Clause / GPL-2.0;
-  WenOS uses the BSD-3-Clause option)
+  WenKernel uses the BSD-3-Clause option)
 - License file: `third_party/zstd/LICENSE`
 - Copyright: Meta Platforms, Inc. and affiliates
 - Vendored files: `third_party/zstd/zstd.h`, `zstd_errors.h`,
@@ -33,7 +33,7 @@ each upstream project is kept next to its sources.
   `xz_lzma2.h`, `xz_dec_stream.c`, `xz_dec_lzma2.c`, `xz_dec_bcj.c`,
   `xz_crc32.c`, `xz_crc64.c`, `xz_sha256.c`, `xz_config.h`
 - Modifications:
-  - `third_party/xz/xz_config.h` was adapted for WenOS: enables
+  - `third_party/xz/xz_config.h` was adapted for WenKernel: enables
     `XZ_USE_CRC64`, `XZ_USE_SHA256`, `XZ_DEC_ANY_CHECK` and all BCJ filters
     (`XZ_DEC_X86`, `XZ_DEC_ARM`, `XZ_DEC_ARMTHUMB`, `XZ_DEC_ARM64`,
     `XZ_DEC_RISCV`, `XZ_DEC_POWERPC`, `XZ_DEC_IA64`, `XZ_DEC_SPARC`);
@@ -51,7 +51,7 @@ each upstream project is kept next to its sources.
 - Copyright: Yann Collet
 - Vendored files: `third_party/lz4/lz4.c`, `third_party/lz4/lz4.h`
 - Modifications: **none**. The whole `lz4.c` is compiled (compression and
-  decompression); WenOS only calls `LZ4_decompress_safe`.
+  decompression); WenKernel only calls `LZ4_decompress_safe`.
 - Used for: SquashFS compression id 5 (raw block), external initrd with the
   Linux legacy LZ4 frame magic `0x18424C21`.
 
@@ -70,7 +70,7 @@ each upstream project is kept next to its sources.
 
 ---
 
-## Compatibility shims (WenOS original code)
+## Compatibility shims (WenKernel original code)
 
 - `third_party/compat/string.h` — minimal freestanding declarations
   (`memcpy`, `memmove`, `memset`, `memcmp`, `strlen`).
@@ -81,7 +81,7 @@ each upstream project is kept next to its sources.
   `wenkernel_kfree`); `realloc` returns `NULL` because the decode paths do
   not use it.
 
-These files are original WenOS code and are not covered by the upstream
+These files are original WenKernel code and are not covered by the upstream
 licenses above.
 
 ---
@@ -120,7 +120,7 @@ Transitive (pulled in by the above, same license family): `cipher` 0.5.3,
 generic pure-integer path on this target), `zerocopy` / `zerocopy-derive`
 0.8.66, `proc-macro2` / `quote` / `syn` / `unicode-ident` (build-only).
 
-Modifications: **none** — the crates are used as published. WenOS code only wraps
+Modifications: **none** — the crates are used as published. WenKernel code only wraps
 them (`rust/wenkernel-sys/src/crypto.rs`) to keep the one-shot `&[u8]` API and the
 "no padding, `iv` read-only" CBC semantics the filesystem backends expect.
 

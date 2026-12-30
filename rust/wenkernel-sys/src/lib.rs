@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! WenOS 原生 ABI 裸 FFI 绑定（`wenkernel-sys`）。
+//! WenKernel 原生 ABI 裸 FFI 绑定（`wenkernel-sys`）。
 //!
 //! 本 crate 以 `staticlib` 形式链接进内核，同时也是 cbindgen 生成
 //! `include/native/wenkernel.h` 的来源。跨语言只经 `extern "C"`，只传 POD。

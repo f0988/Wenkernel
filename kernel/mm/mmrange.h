@@ -4,7 +4,7 @@
 
 /* 地址空间区间属性表（M16.1：mlock / madvise / KSM 的落地基础）。
  *
- * WenOS 没有 Linux 的 VMA 树：用户地址空间由 uspace.cpp 的「映射即页表」
+ * WenKernel 没有 Linux 的 VMA 树：用户地址空间由 uspace.cpp 的「映射即页表」
  * 模型管理，mmap/munmap/brk 直接改页表。可 mlock、MADV_DONTDUMP、MADV_MERGEABLE
  * 这类「同一段地址上的策略」必须另存一份，否则无从查询某页是否允许换出。
  * 这个模块就是那份「软 VMA」：按页表根记账的区间表，只存属性位，不存文件

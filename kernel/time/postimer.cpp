@@ -13,7 +13,7 @@
 #include "kernel/sched/signal.h"
 #include "kernel/time/timer.h"
 
-/* RTC 启动时刻（epoch 秒），由 rust/wenos-sys/src/time.rs 提供，
+/* RTC 启动时刻（epoch 秒），由 rust/wenkernel-sys/src/time.rs 提供，
  * 与 vfs.cpp 里 timerfd 用的是同一个来源。 */
 extern "C" long long wenkernel_rtc_boot_epoch(void);
 

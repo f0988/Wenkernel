@@ -302,7 +302,7 @@ const char* fs_tag() {
     return g_fs.in_use ? g_fs.tag : "";
 }
 
-/* Rust FUSE 后端入口（rust/wenos-sys/src/fuse.rs）。 */
+/* Rust FUSE 后端入口（rust/wenkernel-sys/src/fuse.rs）。 */
 extern "C" int wenkernel_fuse_mount_virtio(void* xport, const char* path, uint32_t rootmode);
 
 int fs_mount_at(const char* path) {

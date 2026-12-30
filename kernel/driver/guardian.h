@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /*
- * Driver Guardian：WenOS 原生驱动生命周期与资源守护。
+ * Driver Guardian：WenKernel 原生驱动生命周期与资源守护。
  *
  * 设计边界：
  *   - Guardian 只管理主动接入的驱动实例，不接管任意内核异常，也不能修复

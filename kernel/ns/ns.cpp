@@ -241,7 +241,7 @@ UtsNs* new_uts(UtsNs* from) {
         str_copy(u->nodename, from->nodename, kUtsNameMax);
         str_copy(u->domainname, from->domainname, kUtsNameMax);
     } else {
-        str_copy(u->nodename, "wenos", kUtsNameMax);
+        str_copy(u->nodename, "wenkernel", kUtsNameMax);
         str_copy(u->domainname, "(none)", kUtsNameMax);
     }
     return u;
@@ -792,7 +792,7 @@ bool selftest() {
     p = current_proxy();
     bool ok = p->uts != old_uts && p->uts->id != old_id;
     if (ok) {
-        const char* nm = "wenos-selftest";
+        const char* nm = "wenkernel-selftest";
         int n = str_len(nm);
         for (int i = 0; i < n; ++i) p->uts->nodename[i] = nm[i];
         p->uts->nodename[n] = 0;

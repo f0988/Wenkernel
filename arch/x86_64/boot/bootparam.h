@@ -4,7 +4,7 @@
 
 /* Linux x86 boot_params（zero page）子集。
  * 依据 Documentation/x86/boot.rst：setup_header 位于 boot_params 偏移 0x1F1。
- * 仅覆盖 WenOS 早期阶段需要读取的字段。 */
+ * 仅覆盖 WenKernel 早期阶段需要读取的字段。 */
 
 struct setup_header {
     unsigned char      setup_sects;        /* 0x1F1 */

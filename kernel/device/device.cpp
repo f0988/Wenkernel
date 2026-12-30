@@ -421,7 +421,7 @@ bool device_selftest() {
 
 } // namespace wenkernel::device
 
-/* M11.5：sysfs（rust/wenos-sys/src/sysfs.rs）查询 PCI 设备表的 C 桥。
+/* M11.5：sysfs（rust/wenkernel-sys/src/sysfs.rs）查询 PCI 设备表的 C 桥。
  * 只读快照：不持锁、不复制 BAR，设备表在启动期一次性建好后稳定。 */
 extern "C" unsigned wenkernel_device_count(void) {
     return wenkernel::device::device_count();

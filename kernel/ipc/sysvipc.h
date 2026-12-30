@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* M15：System V IPC（信号量 / 消息队列 / 共享内存）。
  *
- * 这三族的经典用途在 WenOS 之前全部返回 -ENOSYS：
+ * 这三族的经典用途在 WenKernel 之前全部返回 -ENOSYS：
  *   - 传统 X11 / 数据库 / 部分共享内存程序靠 shmget+shmat 起不来；
  *   - 构建工具与守护进程用 semget 做互斥；
  *   - 老代码用 msgget 传事件。

@@ -1273,7 +1273,7 @@ fn flush_body(fid: &[u8; 16]) -> Vec<u8> {
     b
 }
 
-/// FLUSH：写完之后刷一次，尽量贴近 WENOS 的 write 语义（失败不影响结果）。
+/// FLUSH：写完之后刷一次，尽量贴近 WENKERNEL 的 write 语义（失败不影响结果）。
 fn flush_handle(d: &CifsData, fid: &[u8; 16]) {
     let body = flush_body(fid);
     if let Ok(r) = exchange(d, CMD_FLUSH, &body, d.tree_id.get(), d.session_id.get()) {

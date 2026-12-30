@@ -122,7 +122,7 @@ long long wenkernel_initramfs_alpine_boot_init(void);
 long long wenkernel_initramfs_unpack_external(const unsigned char* buf, unsigned long long len);
 bool wenkernel_devfs_register(void);
 bool wenkernel_procfs_register(void);
-/* M11.5：sysfs（rust/wenos-sys/src/sysfs.rs）。 */
+/* M11.5：sysfs（rust/wenkernel-sys/src/sysfs.rs）。 */
 bool wenkernel_sysfs_register(void);
 bool wenkernel_sysfs_selftest(void);
 /* M12：命名空间与 cgroup（kernel/ns/ns.cpp、kernel/cgroup 下的文件）。 */
@@ -172,7 +172,7 @@ long long wenkernel_machine_halt(void) __attribute__((noreturn));
 long long wenkernel_machine_poweroff(void) __attribute__((noreturn));
 
 /* M10.11：磁盘根。块设备枚举（kernel/blk/blkdev.h 桥）与 ext2 只读
- * 后端（rust/wenos-sys/src/ext2.rs）。 */
+ * 后端（rust/wenkernel-sys/src/ext2.rs）。 */
 unsigned wenkernel_blk_count(void);
 int wenkernel_blk_info(unsigned index, char* name, unsigned name_len,
                    unsigned long long* sector_count, unsigned* sector_size);
@@ -180,7 +180,7 @@ int wenkernel_ext2_mount_root(unsigned blk);
 int wenkernel_ext2_mount_root_rw(unsigned blk); /* M11.3：可写磁盘根（nojournal 卷）。 */
 int wenkernel_ext2_clone_to_tmpfs(unsigned blk);
 bool wenkernel_ext2_selftest(unsigned blk);
-/* M14.2：FAT12/16/32 卷（rust/wenos-sys/src/fat.rs）。 */
+/* M14.2：FAT12/16/32 卷（rust/wenkernel-sys/src/fat.rs）。 */
 int wenkernel_fat_mount_root(unsigned blk, unsigned rw);
 bool wenkernel_fat_probe(unsigned blk);
 bool wenkernel_fat_selftest(void);
@@ -1507,7 +1507,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
         wenkernel::pcache::start_flush_thread();
 
         /* M11.4：swap 分区启用。swap=<name>（可带 /dev/ 前缀）按名匹配已注册
-         * 块设备槽位，首个 512B 为头部（magic "WENOSWP1" + slot 数），缺席时
+         * 块设备槽位，首个 512B 为头部（magic "WENKERN1" + slot 数），缺席时
          * 首次挂载就地格式化（无 mkswap 工具）。必须位于块设备探测之后——
          * 挂在此处（磁盘根段之后）；失败不阻断启动（swap 是可选设施）。 */
         if (g_swap_dev[0] != 0) {

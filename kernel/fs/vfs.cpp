@@ -27,7 +27,7 @@
 /* M10.12：Rust syscall 侧的 epoll 表清槽回调（fd 关闭时调用）。 */
 extern "C" long wenkernel_syscall_epoll_release(long slot);
 
-/* M15：时钟源（rust/wenos-sys/src/time.rs 实现）。timerfd 的 CLOCK_REALTIME
+/* M15：时钟源（rust/wenkernel-sys/src/time.rs 实现）。timerfd 的 CLOCK_REALTIME
  * 以 RTC 启动纪元 + uptime 折算；MONOTONIC 只用 uptime。频率为 0 时
  * （定时器尚未初始化）按 0 处理，调用方得到「永不到期」而不是除零。 */
 extern "C" unsigned long long wenkernel_timer_frequency(void);
@@ -97,7 +97,7 @@ extern "C" long long wenkernel_fuse_dev_read(unsigned long long token, void* buf
 extern "C" long long wenkernel_fuse_dev_write(unsigned long long token, const void* buf,
                                           unsigned long long len);
 extern "C" unsigned wenkernel_fuse_dev_poll(unsigned long long token, unsigned events);
-/* umount 时交还 FUSE 后端状态（实现在 rust/wenos-sys/src/fuse.rs）。 */
+/* umount 时交还 FUSE 后端状态（实现在 rust/wenkernel-sys/src/fuse.rs）。 */
 extern "C" int wenkernel_fuse_umount(void* sb);
 /* M12.1：/proc/<pid>/ns/<kind> 魔链识别。 */
 extern "C" int wenkernel_ns_lookup_link(const char* path, unsigned long long* out_id);
@@ -5981,7 +5981,7 @@ static bool text_has(const char* hay, long n, const char* needle) {
 bool vfs_selftest() {
     /* M10.21：定义在本函数之后，这里前向声明复用。 */
     int vfs_access_path(const char* path, int mode);
-    const char* content = "Hello WenOS VFS!\n";
+    const char* content = "Hello WenKernel VFS!\n";
     const uint64_t clen = 17;
 
     if (vfs_create("/hello", WENKERNEL_NODE_FILE) != 0) return false;
@@ -7257,7 +7257,7 @@ static const char* mount_fstype_name(uint64_t magic) {
     case 0x57454E4F5350524Full: return "proc";
     case 0x57454E4F53444556ull: return "devtmpfs";
     case 0x57454E4F53535953ull: return "sysfs";
-    case 0x57454E4F53465553ull: return "fuse";       /* fuse.rs FUSE_MAGIC */
+    case 0x57454E4B45524E46ull: return "fuse";       /* fuse.rs FUSE_MAGIC */
     case 0x000000000000EF53ull: return "ext2";       /* ext2.rs EXT2_MAGIC */
     case 0x0000000073717368ull: return "squashfs";   /* SQUASHFS_MAGIC */
     case 0x00000000794c7630ull: return "overlay";    /* OVERLAYFS_SUPER_MAGIC */

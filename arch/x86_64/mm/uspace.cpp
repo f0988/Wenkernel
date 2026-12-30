@@ -561,11 +561,11 @@ struct ElfImage {
     uint64_t tls_memsz;
     uint64_t tls_align;
     char interp[128];    /* PT_INTERP 路径（空串=静态） */
-    bool is_native;      /* 命中 WenOS 原生标记（PT_NOTE name="WenOS", type=1） */
+    bool is_native;      /* 命中 WenKernel 原生标记（PT_NOTE name="WenKernel", type=1） */
 };
 
-/* WenOS 原生 ELF 注记的 note 内 type。 */
-constexpr uint32_t WN_ELF_NOTE_WENOS = 1;
+/* WenKernel 原生 ELF 注记的 note 内 type。 */
+constexpr uint32_t WN_ELF_NOTE_WENKERNEL = 1;
 
 /* 读取镜像内小端 32 位（freestanding，无 libc 字序假设）。 */
 uint32_t elf_read32le(const uint8_t* p) {
@@ -573,8 +573,8 @@ uint32_t elf_read32le(const uint8_t* p) {
            (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
 }
 
-/* 扫描一段 PT_NOTE，判断是否命中 WenOS 原生标记
- * （note 名 "WenOS\0"、type=WN_ELF_NOTE_WENOS）。入界由调用方预检。 */
+/* 扫描一段 PT_NOTE，判断是否命中 WenKernel 原生标记
+ * （note 名 "WenKernel"、namesz=9、type=WN_ELF_NOTE_WENKERNEL）。入界由调用方预检。 */
 bool elf_note_is_native(const uint8_t* image, const Elf64Phdr* ph) {
     uint64_t off = ph->p_offset;
     const uint64_t end = ph->p_offset + ph->p_filesz;
@@ -586,10 +586,12 @@ bool elf_note_is_native(const uint8_t* image, const Elf64Phdr* ph) {
         if (nsz > end - pos) {
             return false;
         }
-        const bool native = nsz == 6 && ntype == WN_ELF_NOTE_WENOS &&
+        const bool native = nsz == 9 && ntype == WN_ELF_NOTE_WENKERNEL &&
                             image[pos] == 'W' && image[pos + 1] == 'e' &&
-                            image[pos + 2] == 'n' && image[pos + 3] == 'O' &&
-                            image[pos + 4] == 'S' && image[pos + 5] == '\0';
+                            image[pos + 2] == 'n' && image[pos + 3] == 'K' &&
+                            image[pos + 4] == 'e' && image[pos + 5] == 'r' &&
+                            image[pos + 6] == 'n' && image[pos + 7] == 'e' &&
+                            image[pos + 8] == 'l';
         pos += nsz;
         pos = (pos + 3) & ~3ULL;
         if (pos > end || dsz > end - pos) {
@@ -2117,7 +2119,7 @@ bool uspace_load_elf_vfs(const char* path) {
     serial_write_str("\r\n");
     serial_write_str("[user] ELF identity: ");
     serial_write_str(m.is_native
-                         ? "WenOS native (PT_NOTE \"WenOS\", type 1)"
+                         ? "WenKernel native (PT_NOTE \"WenKernel\", type 1)"
                          : "generic Linux-format ELF");
     serial_write_str("\r\n");
     return true;

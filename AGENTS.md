@@ -1,6 +1,6 @@
 # AGENTS.md
 
-WenOS：x86_64 宏内核（C++23 freestanding + Rust `no_std`），唯一构建入口为 `wbuild.toml`（WBuild 0.2.0）。构建/QEMU 脚本为 bash，主要在 WSL/Linux 环境运行。
+WenKernel：x86_64 宏内核（C++23 freestanding + Rust `no_std`），唯一构建入口为 `wbuild.toml`（WBuild 0.2.0）。构建/QEMU 脚本为 bash，主要在 WSL/Linux 环境运行。
 
 许可证：内核与项目主体采用 `GPL-3.0-or-later`（见 `LICENSE`）；用户态 SDK（`rust/wenolib/`、`userland/libwenkernel.c`、`userland/libwenkernel.h`）采用 `MIT OR Apache-2.0`（见 `LICENSE-MIT`、`LICENSE-APACHE`）；第三方组件按 `THIRD_PARTY_NOTICES.md` 与各自目录许可证分发。
 

@@ -18,7 +18,7 @@
  * 响应长度由 QEMU 的 virtqueue_push(..., pdu->size) 给出，即 used 环的 len。
  *
  * 这里只做「一条消息进、一条消息出」的同步传输（单请求停等，不做流水线）；
- * 9P 的编解码、fid 生命周期与 VFS 回调全在 rust/wenos-sys/src/ninep.rs。 */
+ * 9P 的编解码、fid 生命周期与 VFS 回调全在 rust/wenkernel-sys/src/ninep.rs。 */
 
 namespace wenkernel::virtio {
 

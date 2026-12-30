@@ -6,7 +6,7 @@
  * wenkernel_kfree).  Nothing here touches the host C library.
  *
  * This file is original glue (not vendored); it is licensed under the same
- * terms as the rest of WenOS.
+ * terms as the rest of WenKernel.
  */
 #ifndef WENKERNEL_COMPAT_STDLIB_H
 #define WENKERNEL_COMPAT_STDLIB_H

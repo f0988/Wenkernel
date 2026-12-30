@@ -6,7 +6,7 @@ namespace wenkernel::virtio {
 
 /* M11.13：virtio-fs（PCI 0x1AF4:0x105A / transitional 0x101A）。
  * 设备 probe 时建立 hiprio + request 两个 virtqueue；FUSE 协议由
- * rust/wenos-sys/src/fuse.rs 生成，本驱动只负责把请求送上队列并等待响应。 */
+ * rust/wenkernel-sys/src/fuse.rs 生成，本驱动只负责把请求送上队列并等待响应。 */
 void register_fs_driver();
 
 /* 无 virtio-fs 设备时返回 -1；有设备返回 1。 */

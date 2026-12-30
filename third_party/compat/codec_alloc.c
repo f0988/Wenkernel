@@ -12,7 +12,7 @@
  * expose the requested size needed for a correct in-place shrink/grow.
  *
  * This file is original glue (not vendored); it is licensed under the same
- * terms as the rest of WenOS.
+ * terms as the rest of WenKernel.
  */
 #include <stddef.h>
 

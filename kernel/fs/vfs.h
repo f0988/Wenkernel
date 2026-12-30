@@ -163,7 +163,7 @@ struct wenkernel_vfs_superblock;
 
 /* 节点属性（POD，C++ 与 Rust 布局一致，共 96 字节）。
  * M10.4 起追加 uid/gid/rdev 与三个时间戳；追加在尾部以保持既有字段偏移不变，
- * 三处镜像（本文件、rust/wenos-sys/src/fsabi.rs、syscall.rs 的 VfsAttr）必须
+ * 三处镜像（本文件、rust/wenkernel-sys/src/fsabi.rs、syscall.rs 的 VfsAttr）必须
  * 同步修改。时间戳的 sec 为有符号 Unix 秒（无 RTC 时以启动时刻为 0）。 */
 struct wenkernel_vfs_attr {
     uint64_t ino;

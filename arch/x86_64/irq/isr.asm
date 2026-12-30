@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
-; WenOS - x86_64 中断/异常入口桩 (M3)
+; WenKernel - x86_64 中断/异常入口桩 (M3)
 ;
 ; 每个向量：压入 error code（无者补 0）与向量号，跳到公共桩 isr_common。
 ; isr_common 保存全部通用寄存器并调用 C++ 分发器 interrupt_dispatch。

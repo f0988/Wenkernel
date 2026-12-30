@@ -4961,19 +4961,19 @@ fn sys_futex(uaddr: u64, op: u64, val: u64, timeout: u64, uaddr2: u64, val3: u64
     }
 }
 
-/// 系统调用 ABI。Linux 与 WenOS 原生 ABI 共用 CPU 入口，但不共用号表、
+/// 系统调用 ABI。Linux 与 WenKernel 原生 ABI 共用 CPU 入口，但不共用号表、
 /// 参数预检或错误码语义。
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SyscallAbi {
     Linux,
-    WenOSNative,
+    WenKernelNative,
 }
 
 /// 唯一的 ABI 边界：小于 WN_SYSCALL_BASE 的号属于 Linux，
-/// 基址及以上属于 WenOS 原生 ABI（未知号也由对应 ABI 返回自己的 ENOSYS）。
+/// 基址及以上属于 WenKernel 原生 ABI（未知号也由对应 ABI 返回自己的 ENOSYS）。
 fn classify_syscall_abi(number: u64) -> SyscallAbi {
     if number >= native::WN_SYSCALL_BASE {
-        SyscallAbi::WenOSNative
+        SyscallAbi::WenKernelNative
     } else {
         SyscallAbi::Linux
     }
@@ -8743,7 +8743,7 @@ fn sys_umount2(target: u64, flags: u64) -> i64 {
 
 /// `swapon(2)`（167）。path 指向已注册块设备（"/dev/vda" 或裸名 "vda"），
 /// flags 只接受 0（SWAP_FLAG_PREFER 等不支持，返 -EINVAL）。设备首个 512B
-/// 是 WenOS 自有头部（magic "WENOSWP1"），首次启用时就地格式化；启用成功
+/// 是 WenKernel 自有头部（magic "WENKERN1"），首次启用时就地格式化；启用成功
 /// 后拉起 kswapd。设备不存在 -ENODEV、已启用 -EBUSY、IO 失败 -EIO。
 fn sys_swapon(path: u64, flags: u64) -> i64 {
     if flags != 0 {
@@ -12332,7 +12332,7 @@ fn sys_uname(buf: u64) -> i64 {
         return -EFAULT;
     }
     const FIELDS: [&[u8]; 6] = [
-        b"wenkernel", b"wenkernel", b"6.6.0-wenos", b"#1 SMP", b"x86_64", b"(none)",
+        b"wenkernel", b"wenkernel", b"6.6.0-wenkernel", b"#1 SMP", b"x86_64", b"(none)",
     ];
     let mut u = [0u8; 390];
     for (i, f) in FIELDS.iter().enumerate() {
@@ -12346,9 +12346,9 @@ fn sys_uname(buf: u64) -> i64 {
         let n = unsafe { wenkernel_ns_uname_field(field, tmp.as_mut_ptr(), 65) };
         if n > 0 {
             let n = (n as usize).min(64);
-            /* 必须先整字段清零再覆盖：FIELDS 里 nodename 的默认值 "wenkernel"
-             * 比 UTS 的 "wenos" 长，只覆盖前 5 字节会留下尾巴 "rnel"，
-             * 登录提示就变成 `wenosrnel login:`。 */
+            /* 先整字段清零再覆盖：UTS 名字可能比 FIELDS 默认值短，
+             * 直接覆盖会在字段尾部残留旧字节（例如默认 nodename 与
+             * 命名空间名字长度不同时），登录提示会出现多余字符。 */
             u[slot * 65..slot * 65 + 65].fill(0);
             u[slot * 65..slot * 65 + n].copy_from_slice(&tmp[..n]);
         }
@@ -13893,7 +13893,7 @@ fn syscall_dispatch_inner(frame: *mut SyscallFrame) -> u64 {
 
     /* ABI 分流必须发生在 Linux 专属处理（fork/clone/execve、Linux errno
      * 与 Linux 指针预检）之前。原生 ABI 只经过原生参数检查与原生号表。 */
-    if classify_syscall_abi(f.rax) == SyscallAbi::WenOSNative {
+    if classify_syscall_abi(f.rax) == SyscallAbi::WenKernelNative {
         /* 缓冲区边界表在 native 模块（`user_buf_args`）；这里只负责按表
          * 验证实际页映射和访问权限。 */
         let (addr, len, write) = native::user_buf_args(f.rax, f.rdi, f.rsi, f.rdx);
@@ -14481,8 +14481,8 @@ pub extern "C" fn wenkernel_syscall_selftest() -> bool {
     UNHANDLED_QUIET.store(false, Ordering::Relaxed);
     let abi_boundary_ok =
         classify_syscall_abi(native::WN_SYSCALL_BASE - 1) == SyscallAbi::Linux
-        && classify_syscall_abi(native::WN_SYSCALL_BASE) == SyscallAbi::WenOSNative
-        && classify_syscall_abi(u64::MAX) == SyscallAbi::WenOSNative;
+        && classify_syscall_abi(native::WN_SYSCALL_BASE) == SyscallAbi::WenKernelNative
+        && classify_syscall_abi(u64::MAX) == SyscallAbi::WenKernelNative;
 
     /* M10.26：itimer 基本面。Linux 布局 it_interval 在 offset 0、
      * it_value 在 offset 16；故意用不对称值（value=1s、interval=2s）

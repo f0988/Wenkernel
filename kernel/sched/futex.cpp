@@ -422,7 +422,7 @@ int futex_selftest() {
     return 0;
 }
 
-/* ---- C 桥（rust/wenos-sys/src/syscall.rs 调用） ---- */
+/* ---- C 桥（rust/wenkernel-sys/src/syscall.rs 调用） ---- */
 
 extern "C" long long wenkernel_futex_wait(unsigned long long uaddr, unsigned int expected,
                                       unsigned int bitset, unsigned long long deadline_tick) {

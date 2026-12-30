@@ -35,7 +35,7 @@ unsigned long long intr_count();
 extern "C" {
 #endif
 
-/* 阻塞读取一行（最多到第一个 '\n'）；返回字节数、0=EOF 或负 WENOS 错误码。 */
+/* 阻塞读取一行（最多到第一个 '\n'）；返回字节数、0=EOF 或负 WENKERNEL 错误码。 */
 long wenkernel_tty_read(void* buf, unsigned long len);
 
 /* 行编辑状态查询：events 为 Linux POLLIN/POLLOUT；返回就绪的 POLL* 位。 */
@@ -66,7 +66,7 @@ void wenkernel_tty_inject_char(char c);
 void wenkernel_tty_inject_bytes(const void* buf, unsigned long len);
 
 /* M10.32：termios 桥（36 字节 Linux 内核 termios 布局：4×u32 标志 +
- * c_line@16 + cc[19]@17）。返回 0 或负 WENOS 错误码（buf 空 / len<36 →
+ * c_line@16 + cc[19]@17）。返回 0 或负 WENKERNEL 错误码（buf 空 / len<36 →
  * -WENKERNEL_EINVAL）。set 会丢弃未提交的行缓冲（与 Linux 语义一致）。 */
 long wenkernel_tty_get_termios(void* buf, unsigned long len);
 long wenkernel_tty_set_termios(const void* buf, unsigned long len);

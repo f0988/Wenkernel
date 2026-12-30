@@ -669,14 +669,14 @@ extern "C" long wenkernel_blk_write(unsigned index, unsigned long long offset, c
 }
 
 /* M11.12：jbd2 日志提交锁要「保存 IF → cli → 原子置位」，与 IoLockGuard 同一
- * 策略（内核不能靠关中断干等）。导出成独立符号供 rust/wenos-sys 调用。 */
+ * 策略（内核不能靠关中断干等）。导出成独立符号供 rust/wenkernel-sys 调用。 */
 extern "C" unsigned long long wenkernel_irq_save(void) { return wenkernel::blk::io_irq_save(); }
 
 extern "C" void wenkernel_irq_restore(unsigned long long flags) {
     wenkernel::blk::io_irq_restore(flags);
 }
 
-/* M14.2：FAT 后端自测的临时内存盘（Rust 侧 rust/wenos-sys/src/fat.rs 用）。
+/* M14.2：FAT 后端自测的临时内存盘（Rust 侧 rust/wenkernel-sys/src/fat.rs 用）。
  * 注册时清零，返回槽位号；自测结束由 Rust 侧 release 注销，不留在设备表里。 */
 extern "C" int wenkernel_blk_fat_testdisk(void) {
     memset(wenkernel::blk::s_fat_test_mem, 0, sizeof(wenkernel::blk::s_fat_test_mem));

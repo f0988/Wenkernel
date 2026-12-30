@@ -6,7 +6,7 @@
 
 /* M15：内核堆分配（C++ 侧入口）。
  *
- * 内核堆的所有权在 Rust：`rust/wenos-sys/src/heap.rs` 提供 `#[global_allocator]`
+ * 内核堆的所有权在 Rust：`rust/wenkernel-sys/src/heap.rs` 提供 `#[global_allocator]`
  * 与这三个 `extern "C"` 导出。C++ 侧没有自己的分配器，也不应该有第二份——
  * 两份分配器会互相把对方的页当成空闲页回收。
  *

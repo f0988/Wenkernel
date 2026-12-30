@@ -392,7 +392,7 @@ int udp_selftest() {
     ok = ok && udp_bind(server, kServerPort) == 0;
     ok = ok && udp_bind(client, 0) == 0;
 
-    const char payload[] = "wenos-udp-loopback";
+    const char payload[] = "wenkernel-udp-loopback";
     ok = ok && udp_sendto(client, ip_from_host(0x7F000001u), kServerPort,
                           payload, sizeof(payload)) == 0;
 

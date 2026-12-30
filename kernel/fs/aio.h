@@ -91,7 +91,7 @@ int aio_cancel(uint64_t ctx, uint64_t iocb_user_ptr, AioEvent* out);
 }  // namespace wenkernel::vfs
 
 extern "C" {
-/* Rust 侧桥（见 rust/wenos-sys/src/syscall.rs 的 sys_io_* 系列）。 */
+/* Rust 侧桥（见 rust/wenkernel-sys/src/syscall.rs 的 sys_io_* 系列）。 */
 int wenkernel_aio_setup(unsigned nr_events, unsigned long long* out_ctx);
 int wenkernel_aio_destroy(unsigned long long ctx);
 int wenkernel_aio_submit(unsigned long long ctx, unsigned nr, const void* iocbs);

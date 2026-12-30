@@ -489,7 +489,7 @@ int unix_connect(int id, const char* path, unsigned path_len) {
             return kErrProtoType;
         }
         /* dgram connect 只记目标名；Linux 还会给未绑定的发送端 autobind 一个
-         * 抽象名，WenOS 不做（记为偏差，recvfrom 源地址因此可能为空）。 */
+         * 抽象名，WenKernel 不做（记为偏差，recvfrom 源地址因此可能为空）。 */
         ep->has_peer_name = true;
         ep->peer_name_len = path_len;
         for (unsigned i = 0; i < path_len; i++) {
@@ -504,7 +504,7 @@ int unix_connect(int id, const char* path, unsigned path_len) {
         return kErrProtoType;
     }
     /* stream：立即建立服务端侧端点并入队待 accept。客户端因此可以在 accept
-     * 之前就 write，数据不丢——这是 WenOS 单线程轮询模型下的简化。 */
+     * 之前就 write，数据不丢——这是 WenKernel 单线程轮询模型下的简化。 */
     const unsigned limit = target->backlog == 0 ? 1u : target->backlog;
     if (target->pending_count >= limit) {
         return kErrConnRefused;
@@ -913,7 +913,7 @@ int unix_close(int id) {
     if (ep->listening) {
         /* 监听器关闭：连带回收所有已建立但未被 accept 的服务端侧端点，
          * 并让各自客户端读到 EOF / 写时 -EPIPE（Linux 用 RST 通知，
-         * WenOS 没有错误队列，这里用关闭通道表达同一结果）。 */
+         * WenKernel 没有错误队列，这里用关闭通道表达同一结果）。 */
         for (unsigned i = 0; i < ep->pending_count; i++) {
             const int child_slot = ep->pending[i];
             UnixEndpoint* child = &s_endpoints[child_slot];

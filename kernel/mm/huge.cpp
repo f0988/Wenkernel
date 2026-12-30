@@ -185,7 +185,7 @@ bool try_map(uint64_t root, uint64_t va, uint64_t flags4k) {
 /* 拷贝式折叠：新分配一个 2 MiB 块，把 512 个已有 4 KiB 页的内容拷进去，
  * 重指向叶子后再折叠成一个大页。
  *
- * 为什么必须有这条路：WenOS 的匿名映射是**立即分配**的（map_pages 在 mmap
+ * 为什么必须有这条路：WenKernel 的匿名映射是**立即分配**的（map_pages 在 mmap
  * 时就建好 4 KiB 页），所以应用调 MADV_HUGEPAGE 时页面早就存在，而且逐个
  * 来自 buddy，几乎不可能物理连续 —— 只靠 promote_4k 的「原地折叠」在真实
  * 工作负载里几乎永不成功。Linux 的 khugepaged 也是靠拷贝来实现折叠的。 */

@@ -271,7 +271,7 @@ bool loop_selftest() {
 
 } // namespace wenkernel::blk
 
-/* M14.3：C ABI 桥（rust/wenos-sys 的 mount 自动 loop 路径用）。 */
+/* M14.3：C ABI 桥（rust/wenkernel-sys 的 mount 自动 loop 路径用）。 */
 extern "C" int wenkernel_loop_attach(const char* path, unsigned* out_index) {
     return wenkernel::blk::loop_attach(path, out_index);
 }

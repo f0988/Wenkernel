@@ -1373,7 +1373,7 @@ int tcp_selftest() {
 
     bool transfer_ok = accepted >= 0;
     if (transfer_ok) {
-        static const char kPayload[] = "wenos-tcp-loopback";
+        static const char kPayload[] = "wenkernel-tcp-loopback";
         transfer_ok =
             tcp_send(client, kPayload, sizeof(kPayload), 100000) ==
             static_cast<int>(sizeof(kPayload));

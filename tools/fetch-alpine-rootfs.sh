@@ -107,7 +107,7 @@ LINK_COUNT="$(find "${ROOTFS}" -type l | wc -l)"
 MUSL_VERSION="unknown"
 BUSYBOX_TYPE="file(1) unavailable"
 if [[ -x "${ROOTFS}/bin/busybox" ]]; then
-    # busybox 是静态还是动态决定 WenOS 要面对的加载路径
+    # busybox 是静态还是动态决定 WenKernel 要面对的加载路径
     BUSYBOX_TYPE="$(file -b "${ROOTFS}/bin/busybox" 2>/dev/null || echo "file(1) unavailable")"
 fi
 # ld-musl 自身可执行，--version 需要能跑 x86_64 ELF；在 WSL 上通常可用。
@@ -147,7 +147,7 @@ fi
 PKG_LICENSES="$(cut -f2 "${PKG_LIST}" 2>/dev/null | sort -u | paste -sd, - || true)"
 PKG_LICENSES="${PKG_LICENSES:--}"
 
-# ---- 6. 顶层目录树（用于对照 WenOS VFS 需要支持的路径形态）----
+# ---- 6. 顶层目录树（用于对照 WenKernel VFS 需要支持的路径形态）----
 TOPLIST="$(cd "${ROOTFS}" && find . -maxdepth 2 -type d | sort | sed 's|^\./||')"
 
 # ---- 7. 打 cpio（复用项目的 mkcpio，产物仅供 M10.3 参考，不接入启动链）----

@@ -448,7 +448,7 @@ int fake_scan_start(void* ctx) {
         return kWErrOk; /* 不上报，等待超时 */
     }
     ScanResult a{};
-    copy_ssid(a.ssid, "wenos-open");
+    copy_ssid(a.ssid, "wenkernel-open");
     const unsigned char bssid_a[net::kEthAddrLen] = {0x02, 0x11, 0x22, 0x33, 0x44, 0x01};
     for (unsigned i = 0; i < net::kEthAddrLen; i++) {
         a.bssid.bytes[i] = bssid_a[i];
@@ -459,7 +459,7 @@ int fake_scan_start(void* ctx) {
     on_scan_result(f->dev, &a);
 
     ScanResult b{};
-    copy_ssid(b.ssid, "wenos-wpa");
+    copy_ssid(b.ssid, "wenkernel-wpa");
     const unsigned char bssid_b[net::kEthAddrLen] = {0x02, 0x11, 0x22, 0x33, 0x44, 0x02};
     for (unsigned i = 0; i < net::kEthAddrLen; i++) {
         b.bssid.bytes[i] = bssid_b[i];
@@ -576,7 +576,7 @@ bool selftest() {
              status.last_error == kWErrOk;
 
     /* 未扫描先连接：kWErrNotFound。 */
-    ok = ok && connect(d, "wenos-open", nullptr) == kWErrNotFound;
+    ok = ok && connect(d, "wenkernel-open", nullptr) == kWErrNotFound;
 
     /* 扫描（假驱动同步完成）。 */
     ok = ok && scan(d) == kWErrOk;
@@ -584,8 +584,8 @@ bool selftest() {
     const ScanResult* r0 = scan_result_at(d, 0);
     const ScanResult* r1 = scan_result_at(d, 1);
     ok = ok && r0 != nullptr && r1 != nullptr &&
-         ssid_equal(r0->ssid, "wenos-open") && r0->auth == Auth::Open &&
-         ssid_equal(r1->ssid, "wenos-wpa") && r1->auth == Auth::Wpa2Psk;
+         ssid_equal(r0->ssid, "wenkernel-open") && r0->auth == Auth::Open &&
+         ssid_equal(r1->ssid, "wenkernel-wpa") && r1->auth == Auth::Wpa2Psk;
     ok = ok && get_status(d, &status) == kWErrOk &&
              status.state == State::Disconnected;
 
@@ -593,7 +593,7 @@ bool selftest() {
     fake.connect_completes = true;
     fake.connect_ok = false;
     fake.fail_err = kWErrAuthFailed;
-    ok = ok && connect(d, "wenos-wpa", "secret") == kWErrOk;
+    ok = ok && connect(d, "wenkernel-wpa", "secret") == kWErrOk;
     ok = ok && get_status(d, &status) == kWErrOk &&
              status.state == State::Connecting;
     net::poll();
@@ -607,7 +607,7 @@ bool selftest() {
     /* 连接超时路径：假驱动不上报完成。 */
     fake.connect_completes = false;
     const uint64_t timeouts_before = stats(d).connect_timeouts;
-    ok = ok && connect(d, "wenos-open", nullptr, 8) == kWErrOk;
+    ok = ok && connect(d, "wenkernel-open", nullptr, 8) == kWErrOk;
     for (unsigned i = 0; i < 10; i++) {
         net::poll();
     }
@@ -619,17 +619,17 @@ bool selftest() {
     /* 连接成功路径：状态机、链路置位。 */
     fake.connect_completes = true;
     fake.connect_ok = true;
-    ok = ok && connect(d, "wenos-open", nullptr) == kWErrOk;
+    ok = ok && connect(d, "wenkernel-open", nullptr) == kWErrOk;
     net::poll();
     net::poll();
     net::poll();
     ok = ok && get_status(d, &status) == kWErrOk &&
              status.state == State::Connected &&
              status.last_error == kWErrOk &&
-             ssid_equal(status.ssid, "wenos-open") && iface->link_up;
+             ssid_equal(status.ssid, "wenkernel-open") && iface->link_up;
 
     /* 已连接再连接：kWErrState。 */
-    ok = ok && connect(d, "wenos-open", nullptr) == kWErrState;
+    ok = ok && connect(d, "wenkernel-open", nullptr) == kWErrState;
 
     /* 数据面下行：net::transmit → wifi trampoline → 驱动。 */
     unsigned char frame[net::kEthMinFrame];

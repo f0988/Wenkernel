@@ -406,7 +406,7 @@ int rt_ioctl(uint32_t req, const uint8_t* rt, const uint8_t* dev) {
 } // namespace ifconf
 } // namespace wenkernel::net
 
-/* ---- C ABI（供 rust/wenos-sys/src/syscall.rs 的 ioctl 查询分派） ---- */
+/* ---- C ABI（供 rust/wenkernel-sys/src/syscall.rs 的 ioctl 查询分派） ---- */
 
 extern "C" {
 
