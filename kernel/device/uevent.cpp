@@ -92,12 +92,6 @@ bool append_kv_dec(char* buf, unsigned* len, unsigned cap, const char* key,
            append_char(buf, len, cap, '\0');
 }
 
-void hex2(char* out, unsigned v) {
-    constexpr char kDigits[] = "0123456789abcdef";
-    out[0] = kDigits[(v >> 4) & 0xF];
-    out[1] = kDigits[v & 0xF];
-}
-
 /* 在 haystack 里找 needle（含结尾 NUL 的完整键值行）。 */
 bool contains(const char* haystack, unsigned hay_len, const char* needle) {
     const unsigned nlen = str_len(needle);
