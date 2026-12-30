@@ -276,21 +276,6 @@ T* new_empty(int kind) {
     return o;
 }
 
-int replace_member(NsProxy* p, int kind, NsBase* obj) {
-    switch (kind) {
-        case kUts: p->uts = static_cast<UtsNs*>(obj); break;
-        case kIpc: p->ipc = static_cast<IpcNs*>(obj); break;
-        case kMnt: p->mnt = static_cast<MntNs*>(obj); break;
-        case kPid: p->pid = static_cast<PidNs*>(obj); break;
-        case kNet: p->net = static_cast<NetNs*>(obj); break;
-        case kUser: p->user = static_cast<UserNs*>(obj); break;
-        case kCgroup: p->cgroup = static_cast<CgroupNs*>(obj); break;
-        case kTime: p->time = static_cast<TimeNs*>(obj); break;
-        default: return -22;
-    }
-    return 0;
-}
-
 } // namespace
 
 const char* kind_name(int kind) {
