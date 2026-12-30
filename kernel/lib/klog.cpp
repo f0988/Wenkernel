@@ -20,6 +20,8 @@ namespace {
 
 constexpr unsigned long kRingSize = 64UL * 1024UL;
 constexpr unsigned long kRingDumpMax = 8UL * 1024UL;
+static_assert((kRingSize & (kRingSize - 1)) == 0, "klog ring size must be a power of two");
+constexpr unsigned long kRingMask = kRingSize - 1;
 
 char g_ring[kRingSize];
 unsigned long g_ring_head = 0;  /* 最旧字节的位置 */
@@ -489,10 +491,10 @@ extern "C" void klog_ring_putc(char c) {
     unsigned long long flags = ring_irq_save();
     if (!g_ring_suspend) {
         if (g_ring_count == kRingSize) {
-            g_ring_head = (g_ring_head + 1) % kRingSize;
+            g_ring_head = (g_ring_head + 1) & kRingMask;
             --g_ring_count;
         }
-        g_ring[(g_ring_head + g_ring_count) % kRingSize] = c;
+        g_ring[(g_ring_head + g_ring_count) & kRingMask] = c;
         ++g_ring_count;
     }
     ring_irq_restore(flags);
@@ -523,9 +525,9 @@ extern "C" void klog_ring_dump(void) {
     serial_write_dec(count);
     serial_write_str(" bytes) ---\r\n");
     for (unsigned long i = g_ring_count - count; i < g_ring_count; ++i) {
-        serial_putchar(g_ring[(g_ring_head + i) % kRingSize]);
+        serial_putchar(g_ring[(g_ring_head + i) & kRingMask]);
     }
-    if (count == 0 || g_ring[(g_ring_head + g_ring_count - 1) % kRingSize] != '\n') {
+    if (count == 0 || g_ring[(g_ring_head + g_ring_count - 1) & kRingMask] != '\n') {
         serial_write_str("\r\n");
     }
     serial_write_str("--- end klog ring ---\r\n");
@@ -543,7 +545,7 @@ extern "C" unsigned long wenkernel_klog_ring_read(char* out, unsigned long cap, 
     unsigned long long flags = ring_irq_save();
     unsigned long n = g_ring_count < cap ? g_ring_count : cap;
     for (unsigned long i = 0; i < n; ++i) {
-        out[i] = g_ring[(g_ring_head + i) % kRingSize];
+        out[i] = g_ring[(g_ring_head + i) & kRingMask];
     }
     if (clear) {
         g_ring_head = 0;
