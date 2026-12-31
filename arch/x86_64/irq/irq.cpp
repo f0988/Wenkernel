@@ -45,11 +45,6 @@ inline void irq_restore(uint64_t flags) {
     }
 }
 
-void log_num(const char* prefix, unsigned value) {
-    serial_write_str(prefix);
-    serial_write_dec(value);
-}
-
 void eoi(unsigned gsi, bool via_ioapic) {
     if (via_ioapic) {
         lapic_eoi();

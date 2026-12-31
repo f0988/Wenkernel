@@ -29,15 +29,12 @@ extern void wenkernel_fb_putchar(char c);
  */
 
 static int serial_ready = 0;
-/* 连续发送失败计数（只做统计/诊断，不再据此永久关闭串口）。单次 TX 超时
- * 不能判死串口：QEMU 的 16550 在宿主侧写盘拥塞（serial.log 在 WSL 的
- * /mnt/c drvfs 上）时会持续清 THRE，一次突发就可能触发超时。此前「连续
- * 失败到阈值就把 serial_ready 清 0」会让日志在几百字节处**永久**腰斩——
- * M36 实测：内核还在跑、屏幕（fbcon）照常输出，serial.log 却停在
- * `[mm] ... size=0x00`。改为：超时只丢当前字符，后续字符照常重试；
+/* 单次 TX 超时不能判死串口：QEMU 的 16550 在宿主侧写盘拥塞（serial.log 在
+ * WSL 的 /mnt/c drvfs 上）时会持续清 THRE，一次突发就可能触发超时。
+ * 此前「连续失败到阈值就把 serial_ready 清 0」会让日志在几百字节处**永久**
+ * 腰斩——M36 实测：内核还在跑、屏幕（fbcon）照常输出，serial.log 却停在
+ * `[mm] ... size=0x00`。现在超时只丢当前字符，后续字符照常重试；
  * 真正没有 COM1 时 uart_init 已返回 0（LSR=0xFF），不会走到这里。 */
-static unsigned serial_fail_streak = 0;
-
 static volatile char serial_lock = 0;
 static unsigned long long serial_saved_flags = 0;
 
@@ -88,12 +85,8 @@ static void uart_byte_unlocked(char c) {
     if (!serial_ready) {
         return;
     }
-    if (uart_write_byte(SERIAL_COM1, (unsigned char)c) != 0) {
-        /* 只丢这一个字符；不关闭串口（见 serial_fail_streak 注释）。 */
-        ++serial_fail_streak;
-    } else if (serial_fail_streak != 0) {
-        serial_fail_streak = 0;
-    }
+    /* 发送失败只丢这一个字符，不关闭串口（见 serial_ready 上方注释）。 */
+    (void)uart_write_byte(SERIAL_COM1, (unsigned char)c);
 }
 
 /* 只写 fbcon（彩色版日志）；不开 UART、不进环形缓冲。 */
@@ -182,15 +175,19 @@ static int tag_is_meta(const char* t, unsigned n) {
 struct ColorWord {
     const char* word;
     const char* color;
+    unsigned len;
 };
+
+#define COLOR_WORD(text, col) {text, col, (unsigned)(sizeof(text) - 1)}
 
 /* 自测/初始化行里的判定词。顺序重要：长词在前，避免 "FAIL" 抢先匹配
  * "FAILED" 的前缀（虽然边界检查也能兜住，但保持显式更稳）。 */
 static const struct ColorWord kColorWords[] = {
-    {"FAILED", ANSI_ERR}, {"PASS", ANSI_OK},   {"FAIL", ANSI_ERR},
-    {"SKIP", ANSI_WARN},  {"ready", ANSI_OK},  {"error", ANSI_ERR},
-    {"failed", ANSI_ERR}, {"warning", ANSI_WARN}, {"warn", ANSI_WARN},
-    {"OK", ANSI_OK},
+    COLOR_WORD("FAILED", ANSI_ERR), COLOR_WORD("PASS", ANSI_OK),
+    COLOR_WORD("FAIL", ANSI_ERR),   COLOR_WORD("SKIP", ANSI_WARN),
+    COLOR_WORD("ready", ANSI_OK),   COLOR_WORD("error", ANSI_ERR),
+    COLOR_WORD("failed", ANSI_ERR), COLOR_WORD("warning", ANSI_WARN),
+    COLOR_WORD("warn", ANSI_WARN),  COLOR_WORD("OK", ANSI_OK),
 };
 
 /* 把一行纯文本改写成带 ANSI 颜色的版本。只处理行首标签、klog 级别标记
@@ -245,7 +242,7 @@ static void colorize_line(const char* in, char* out, unsigned cap) {
             int matched = 0;
             for (unsigned w = 0; w < sizeof(kColorWords) / sizeof(kColorWords[0]); ++w) {
                 const char* word = kColorWords[w].word;
-                const unsigned n = str_len(word);
+                const unsigned n = kColorWords[w].len;
                 if (word_at(in + i, word) && !is_word_char(in[i + n])) {
                     sink_str(&k, kColorWords[w].color);
                     for (unsigned t = 0; t < n; ++t) {

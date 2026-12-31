@@ -12,6 +12,7 @@
 #include "kernel/mm/userfaultfd.h"
 #include "config/serial.h"
 #include "kernel/lib/klog.h"
+#include "kernel/lib/memory.h"
 #include "kernel/res/wrc_account.h"
 #include "kernel/security/bpf.h"
 #include "kernel/security/caps.h"
@@ -342,11 +343,6 @@ void mem_cpy(void* d, const void* s, uint64_t n);
 bool str_eq(const char* a, const char* b);
 void str_cpy(char* d, const char* s);
 
-/* M30：当前表 + 按槽号取表（传播要跨表）。 */
-VfsMountTable* table_at(int slot) {
-    return slot < 0 ? &g_default_mounts : &g_mount_tables[slot];
-}
-
 /* M30：peer 组号发号器。shared/slave 每次转换取一个新组号；组号只在进程内
  * 比较，语义与 Linux 的 peer group id 相同（同组 = 同一个传播源）。 */
 uint32_t g_next_peer_group = 1;
@@ -432,14 +428,6 @@ int enclosing_mount_idx(const char* abs) {
         }
     }
     return best;
-}
-
-/* M30：找一个空挂载槽；满返回 -1。 */
-int mount_alloc_slot() {
-    for (int i = 0; i < MAX_MOUNTS; i++) {
-        if (!mounts()[i].used) return i;
-    }
-    return -1;
 }
 
 /* M30：往表 t 里插一条挂载（不做路径解析，调用方已解析）。
@@ -882,9 +870,7 @@ int str_len(const char* s) {
 }
 
 void mem_cpy(void* d, const void* s, uint64_t n) {
-    unsigned char* x = (unsigned char*)d;
-    const unsigned char* y = (const unsigned char*)s;
-    for (uint64_t i = 0; i < n; i++) x[i] = y[i];
+    memcpy(d, s, n);
 }
 
 /* 带 NUL 结尾的字符串拷贝（含 NUL）；d 有 fo 路径等固定上限，调用方先自查。 */
@@ -894,14 +880,7 @@ void str_cpy(char* d, const char* s) {
 }
 
 void mem_move(void* d, const void* s, uint64_t n) {
-    unsigned char* x = (unsigned char*)d;
-    const unsigned char* y = (const unsigned char*)s;
-    if (x == y || n == 0) return;
-    if (x < y) {
-        for (uint64_t i = 0; i < n; i++) x[i] = y[i];
-    } else {
-        for (uint64_t i = n; i > 0; i--) x[i - 1] = y[i - 1];
-    }
+    memmove(d, s, n);
 }
 
 /* M30：查找挂载点，返回子挂载 + 根 inode + 根 inode 类型。bind 一个普通文件后
@@ -1539,16 +1518,6 @@ static int parse_self_fd_path(const char* abs) {
     }
     if (n == 0 || *p != 0 || fd >= (uint64_t)FDS_MAX) return -1;
     return (int)fd;
-}
-
-static bool proc_self_fd_path(const char* abs, char* out, uint64_t cap) {
-    const int fd = parse_self_fd_path(abs);
-    if (fd < 0) return false;
-    FileObj* fo = (FileObj*)fd_get(fd);
-    if (!fo || fo->kind != KIND_FILE || !fo->path[0]) return false;
-    if ((uint64_t)str_len(fo->path) + 1 > cap) return false;
-    str_cpy(out, fo->path);
-    return true;
 }
 
 /* 按 fd 的 inode 在挂载表里反查它所在的挂载点路径：O_PATH fd 打开的是挂载点

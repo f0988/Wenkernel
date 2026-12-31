@@ -2,6 +2,7 @@
 #include "kernel/lib/klog.h"
 
 #include "arch/x86_64/apic/lapic.h"
+#include "kernel/lib/memory.h"
 #include "kernel/sched/task.h"
 #include "kernel/time/timer.h"
 
@@ -19,6 +20,8 @@ namespace {
 
 constexpr unsigned long kRingSize = 64UL * 1024UL;
 constexpr unsigned long kRingDumpMax = 8UL * 1024UL;
+static_assert((kRingSize & (kRingSize - 1)) == 0, "klog ring size must be a power of two");
+constexpr unsigned long kRingMask = kRingSize - 1;
 
 char g_ring[kRingSize];
 unsigned long g_ring_head = 0;  /* 最旧字节的位置 */
@@ -86,9 +89,22 @@ char* put_char(char* p, char* end, char c) {
     return p;
 }
 
+char* put_fill(char* p, char* end, char c, unsigned long count) {
+    const unsigned long avail = (unsigned long)(end - p);
+    const unsigned long n = count < avail ? count : avail;
+    if (n != 0) {
+        memset(p, c, n);
+        p += n;
+    }
+    return p;
+}
+
 char* put_str(char* p, char* end, const char* s, unsigned long len) {
-    for (unsigned long i = 0; i < len; ++i) {
-        p = put_char(p, end, s[i]);
+    const unsigned long avail = (unsigned long)(end - p);
+    const unsigned long n = len < avail ? len : avail;
+    if (n != 0) {
+        memcpy(p, s, n);
+        p += n;
     }
     return p;
 }
@@ -110,7 +126,11 @@ unsigned long format_impl(char* out, unsigned long cap, const char* fmt, va_list
 
     while (*fmt) {
         if (*fmt != '%') {
-            p = put_char(p, end, *fmt++);
+            const char* start = fmt;
+            while (*fmt && *fmt != '%') {
+                ++fmt;
+            }
+            p = put_str(p, end, start, (unsigned long)(fmt - start));
             continue;
         }
 
@@ -245,9 +265,8 @@ unsigned long format_impl(char* out, unsigned long cap, const char* fmt, va_list
                                     : 0;
 
             if (!left && !zero) {
-                for (unsigned long i = 0; i < pad; ++i) {
-                    *q++ = ' ';
-                }
+                memset(q, ' ', pad);
+                q += pad;
             }
             if (negative) {
                 *q++ = sign;
@@ -256,17 +275,15 @@ unsigned long format_impl(char* out, unsigned long cap, const char* fmt, va_list
                 *q++ = prefix[i];
             }
             if (!left && zero) {
-                for (unsigned long i = 0; i < pad; ++i) {
-                    *q++ = '0';
-                }
+                memset(q, '0', pad);
+                q += pad;
             }
             while (n > 0) {
                 *q++ = reversed[--n];
             }
             if (left) {
-                for (unsigned long i = 0; i < pad; ++i) {
-                    *q++ = ' ';
-                }
+                memset(q, ' ', pad);
+                q += pad;
             }
             *q = '\0';
             str = tmp;
@@ -282,15 +299,11 @@ unsigned long format_impl(char* out, unsigned long cap, const char* fmt, va_list
         if (str_len < (unsigned long)width) {
             unsigned long pad = (unsigned long)width - str_len;
             if (!left) {
-                for (unsigned long i = 0; i < pad; ++i) {
-                    p = put_char(p, end, ' ');
-                }
+                p = put_fill(p, end, ' ', pad);
             }
             p = put_str(p, end, str, str_len);
             if (left) {
-                for (unsigned long i = 0; i < pad; ++i) {
-                    p = put_char(p, end, ' ');
-                }
+                p = put_fill(p, end, ' ', pad);
             }
         } else {
             p = put_str(p, end, str, str_len);
@@ -397,6 +410,7 @@ extern "C" int klog_module_enabled(const char* module) {
         module = "kernel";
     }
 
+    const unsigned long module_len = k_strlen(module);
     const char* p = g_modules;
     while (*p) {
         while (*p == ',' || *p == ' ' || *p == '\t') {
@@ -411,7 +425,7 @@ extern "C" int klog_module_enabled(const char* module) {
             --finish;
         }
         unsigned long len = (unsigned long)(finish - start);
-        if (len == k_strlen(module) && k_strncmp(start, module, len) == 0) {
+        if (len == module_len && k_strncmp(start, module, len) == 0) {
             return 1;
         }
     }
@@ -482,10 +496,10 @@ extern "C" void klog_ring_putc(char c) {
     unsigned long long flags = ring_irq_save();
     if (!g_ring_suspend) {
         if (g_ring_count == kRingSize) {
-            g_ring_head = (g_ring_head + 1) % kRingSize;
+            g_ring_head = (g_ring_head + 1) & kRingMask;
             --g_ring_count;
         }
-        g_ring[(g_ring_head + g_ring_count) % kRingSize] = c;
+        g_ring[(g_ring_head + g_ring_count) & kRingMask] = c;
         ++g_ring_count;
     }
     ring_irq_restore(flags);
@@ -516,9 +530,9 @@ extern "C" void klog_ring_dump(void) {
     serial_write_dec(count);
     serial_write_str(" bytes) ---\r\n");
     for (unsigned long i = g_ring_count - count; i < g_ring_count; ++i) {
-        serial_putchar(g_ring[(g_ring_head + i) % kRingSize]);
+        serial_putchar(g_ring[(g_ring_head + i) & kRingMask]);
     }
-    if (count == 0 || g_ring[(g_ring_head + g_ring_count - 1) % kRingSize] != '\n') {
+    if (count == 0 || g_ring[(g_ring_head + g_ring_count - 1) & kRingMask] != '\n') {
         serial_write_str("\r\n");
     }
     serial_write_str("--- end klog ring ---\r\n");
@@ -536,7 +550,7 @@ extern "C" unsigned long wenkernel_klog_ring_read(char* out, unsigned long cap, 
     unsigned long long flags = ring_irq_save();
     unsigned long n = g_ring_count < cap ? g_ring_count : cap;
     for (unsigned long i = 0; i < n; ++i) {
-        out[i] = g_ring[(g_ring_head + i) % kRingSize];
+        out[i] = g_ring[(g_ring_head + i) & kRingMask];
     }
     if (clear) {
         g_ring_head = 0;

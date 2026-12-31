@@ -547,7 +547,6 @@ unsigned s_width = 0;
 unsigned s_height = 0;
 unsigned s_tag = 0;      /* MAP_DUMB token 的 16 位盐 */
 uint64_t s_open_seq = 0;      /* 事件客户端 open 序号（0 保留为「无」） */
-unsigned s_crtc_mode_blob = 0; /* atomic 写入的 MODE_ID blob（仅记录，不持引用） */
 unsigned s_crtc_fb = 0;  /* 0 = 未激活 */
 Dumb s_dumbs[kMaxDumbs];
 Framebuffer s_fbs[kMaxFbs];
@@ -888,14 +887,7 @@ int setcrtc_core(unsigned crtc_id, unsigned fb_id, unsigned x, unsigned y,
     }
     ModeInfo want;
     fill_modeinfo(&want);
-    /* freestanding：自写字节比较（memory.h 只有 memcpy/memset）。 */
-    const auto* a = reinterpret_cast<const unsigned char*>(mode);
-    const auto* b = reinterpret_cast<const unsigned char*>(&want);
-    unsigned diff = 0;
-    for (unsigned i = 0; i < sizeof(ModeInfo); i++) {
-        diff |= static_cast<unsigned>(a[i] ^ b[i]);
-    }
-    if (diff != 0) {
+    if (memcmp(mode, &want, sizeof(ModeInfo)) != 0) {
         return -kErrInval;
     }
     if (find_fb(fb_id) < 0) {
@@ -1430,7 +1422,6 @@ void init() {
         s_clients[i].count = 0;
     }
     s_open_seq = 0;
-    s_crtc_mode_blob = 0;
     memset(&s_plane, 0, sizeof(s_plane));
 
     if (virtio::gpu_drm_ready()) {
@@ -2296,8 +2287,8 @@ extern "C" long long wenkernel_drm_ioctl(int fd, unsigned int req,
         const unsigned out_n = c.count_props < n ? c.count_props : n;
         uint32_t props[16];
         uint64_t values[16];
+        memcpy(props, ids, out_n * sizeof(unsigned));
         for (unsigned i = 0; i < out_n; i++) {
-            props[i] = ids[i];
             values[i] = prop_get_locked(c.obj_id, ids[i]);
         }
         /* 先写值再写 id（两者都是独立数组，任一处失败按 EFAULT 处理）。 */

@@ -4,6 +4,7 @@
 #include "arch/x86_64/cpu/cpu.h"
 #include "arch/x86_64/cpu/cpuid.h"
 #include "config/serial.h"
+#include "kernel/lib/memory.h"
 #include "kernel/sched/sched.h"
 
 namespace wenkernel::arch::fpu {
@@ -64,18 +65,11 @@ inline void irq_restore(unsigned long long flags) {
 }
 
 void copy_bytes(void* dst, const void* src, unsigned n) {
-    unsigned char* d = static_cast<unsigned char*>(dst);
-    const unsigned char* s = static_cast<const unsigned char*>(src);
-    for (unsigned i = 0; i < n; ++i) {
-        d[i] = s[i];
-    }
+    memcpy(dst, src, n);
 }
 
 void zero_bytes(void* dst, unsigned n) {
-    unsigned char* d = static_cast<unsigned char*>(dst);
-    for (unsigned i = 0; i < n; ++i) {
-        d[i] = 0;
-    }
+    memset(dst, 0, n);
 }
 
 bool aligned(const void* p) {

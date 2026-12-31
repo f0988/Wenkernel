@@ -2,6 +2,7 @@
 #include "kernel/sched/acct.h"
 
 #include "kernel/fs/vfs.h"
+#include "kernel/lib/memory.h"
 #include "kernel/sched/task.h"
 #include "kernel/security/caps.h"
 #include "kernel/time/timer.h"
@@ -282,9 +283,7 @@ void acct_task_exit(Task* t, int64_t exit_code) {
         irq_restore(flags);
         return;
     }
-    for (int i = 0; i < kAcctPathMax; ++i) {
-        path[i] = g_path[i];
-    }
+    memcpy(path, g_path, kAcctPathMax);
     irq_restore(flags);
 
     u8 rec[kAcctRecSize];
@@ -422,9 +421,7 @@ long wenkernel_acct_enable(const char* path) {
     wenkernel::vfs::vfs_close(fd);
 
     const u64 flags = irq_save_disable();
-    for (int i = 0; i <= len; ++i) {
-        g_path[i] = path[i];
-    }
+    memcpy(g_path, path, static_cast<unsigned long>(len) + 1);
     g_enabled = true;
     irq_restore(flags);
     return 0;

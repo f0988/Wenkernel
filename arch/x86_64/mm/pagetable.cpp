@@ -6,6 +6,7 @@
 #include "kernel/mm/pgref.h"
 #include "kernel/mm/rmap.h"
 #include "kernel/mm/userfaultfd.h"
+#include "kernel/lib/memory.h"
 #include "config/serial.h"
 
 /* M11.2: DRM dumb-buffer ownership hooks (drivers/drm/drm.cpp). */
@@ -148,9 +149,7 @@ inline uint64_t* alloc_table() {
     }
     ledger_add(phys);
     uint64_t* p = pt_at(phys);
-    for (int i = 0; i < 512; i++) {
-        p[i] = 0;
-    }
+    memset(p, 0, 4096);
     return p;
 }
 
@@ -164,9 +163,7 @@ uint64_t* next_table(uint64_t* table, unsigned idx, uint64_t extra) {
         }
         ledger_add(phys);
         uint64_t* p = pt_at(phys);
-        for (int i = 0; i < 512; i++) {
-            p[i] = 0;
-        }
+        memset(p, 0, 4096);
         table[idx] = phys | PTE_PRESENT | PTE_WRITE | extra;
         return p;
     }
@@ -386,10 +383,6 @@ static uint64_t* leaf_entry_in(uint64_t root_phys, uint64_t virt) {
     }
     uint64_t* pt = pt_at(e2 & PTE_ADDR_MASK);
     return &pt[(virt >> 12) & 0x1FF];
-}
-
-static uint64_t* leaf_entry(uint64_t virt) {
-    return leaf_entry_in(0, virt);
 }
 
 /* ---- M17: transparent huge pages (2 MiB PMD leaves) ---- */
@@ -766,23 +759,17 @@ uint64_t pagetable_create_root(void) {
     }
     ledger_add(root_phys);
     uint64_t* new_p4 = pt_at(root_phys);
-    for (int i = 0; i < 512; i++) {
-        new_p4[i] = 0;
-    }
+    memset(new_p4, 0, 4096);
     /* 复制内核条目：低 1 GiB 恒等映射（引导区）与高半区全部内核映�?     * （直接映射、LAPIC 寄存器页 P4[416]、以及其它引导期建立的内核映射）�?     * 用户区（PML4 1..255）留空，由程序映�?�?堆映射填充�?*/
     uint64_t* boot_p4 = pt_at(read_cr3());
     new_p4[0] = boot_p4[0];
-    for (unsigned i = 256; i < 512; i++) {
-        new_p4[i] = boot_p4[i];
-    }
+    memcpy(new_p4 + 256, boot_p4 + 256, 256 * sizeof(uint64_t));
     return root_phys;
 }
 
 /* 自写 4 KiB 拷贝（内核无 libc）�?*/
 static void copy_page(uint64_t* dst, const uint64_t* src) {
-    for (int i = 0; i < 512; i++) {
-        dst[i] = src[i];
-    }
+    memcpy(dst, src, 4096);
 }
 
 bool pagetable_clone_user(uint64_t dst_root, uint64_t src_root) {

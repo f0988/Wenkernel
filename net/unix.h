@@ -14,12 +14,12 @@
  *   abstract 名字如 "\0%05d"；WenKernel 不 autobind，文档记为偏差）。
  * - close 监听套接字时释放名字空间条目（Linux 保留文件系统节点直到 unlink）。
  *
- * 句柄编码：0x300..0x31F = AF_UNIX 端点（32 个槽，与 UDP 0x100/TCP 0x200 并列，
+ * 句柄编码：0x300..0x3FF = AF_UNIX 端点（256 个槽，与 UDP 0x100/TCP 0x200 并列，
  * 由 net/socket.cpp 统一分派）。并发模型与 udp/tcp 相同：单线程轮询，不加锁。 */
 namespace wenkernel::net {
 
 constexpr int kSocketUnixBase = 0x300;
-constexpr unsigned kMaxUnixSockets = 32; /* M10.8：从 16 增至 32（accept 消耗槽）*/
+constexpr unsigned kMaxUnixSockets = 256; /* M10.8：从 16 增至 32（accept 消耗槽）；再增至 256 以容纳 systemd 早期大量 journal socket 连接（每个 pending 连接占用 2 个槽位） */
 constexpr unsigned kUnixPathMax = 108;   /* Linux sun_path 上限 */
 
 /* M10.8 路径名套接字：创建端点（等价于 socket(AF_UNIX, type, 0)），
@@ -42,8 +42,8 @@ int unix_connect(int id, const char* path, unsigned path_len);
 
 /* M10.8 路径名 listen：仅 stream 型支持，dgram 返回 -EOPNOTSUPP；未绑定返回
  * -EINVAL；已连接返回 -EISCONN；对监听器重复 listen 幂等返回 0。
- * backlog 参数不入表——待 accept 队列上限固定为 kMaxPending（8），队列满时
- * connect 直接回 -ECONNREFUSED（Linux 按 backlog 排队，记为偏差）。 */
+ * backlog 会被规范化到 [1, kMaxPending]；队列满时 connect 直接回 -ECONNREFUSED
+ * （Linux 按 backlog 排队并受 somaxconn 限制，此处为固定上限的简化）。 */
 int unix_listen(int id, int backlog);
 
 /* M10.8 路径名 accept：监听器分配新端点，返回新句柄；非监听器返回 -EINVAL；

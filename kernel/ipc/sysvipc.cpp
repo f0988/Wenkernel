@@ -27,6 +27,7 @@
 #include "arch/x86_64/mm/uspace.h"
 #include "kernel/fs/vfs.h"
 #include "kernel/lib/klog.h"
+#include "kernel/lib/memory.h"
 #include "kernel/lib/kmalloc.h"
 #include "kernel/mm/pmm.h"
 #include "kernel/sched/sched.h"
@@ -244,18 +245,11 @@ unsigned long long ipc_now(void) {
 }
 
 void zero_bytes(void* dst, unsigned long long len) {
-    unsigned char* d = reinterpret_cast<unsigned char*>(dst);
-    for (unsigned long long i = 0; i < len; ++i) {
-        d[i] = 0;
-    }
+    memset(dst, 0, len);
 }
 
 void copy_bytes(void* dst, const void* src, unsigned long long len) {
-    unsigned char* d = reinterpret_cast<unsigned char*>(dst);
-    const unsigned char* s = reinterpret_cast<const unsigned char*>(src);
-    for (unsigned long long i = 0; i < len; ++i) {
-        d[i] = s[i];
-    }
+    memcpy(dst, src, len);
 }
 
 /* IPC 权限检查：Linux 语义——root 绕过；属主/属组/其它三组各 3 位。

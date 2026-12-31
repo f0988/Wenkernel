@@ -16,10 +16,11 @@ inline uint32_t checksum_accumulate(uint32_t sum, const void* data, unsigned len
     const uint8_t* bytes = static_cast<const uint8_t*>(data);
     uint64_t acc = sum;
     while (length >= 8) {
-        acc += (static_cast<uint64_t>(bytes[0]) << 8) | bytes[1];
-        acc += (static_cast<uint64_t>(bytes[2]) << 8) | bytes[3];
-        acc += (static_cast<uint64_t>(bytes[4]) << 8) | bytes[5];
-        acc += (static_cast<uint64_t>(bytes[6]) << 8) | bytes[7];
+        /* x86_64 小端：整字加载后 bswap 得到 4 个 16 位大端字的打包值，
+         * 一次加法等价于逐字累加（进位在 64 位内继续传递，最终统一折叠）。 */
+        uint64_t word;
+        __builtin_memcpy(&word, bytes, sizeof(word));
+        acc += __builtin_bswap64(word);
         bytes += 8;
         length -= 8;
     }

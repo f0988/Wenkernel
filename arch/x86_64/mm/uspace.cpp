@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "arch/x86_64/mm/uspace.h"
+#include "kernel/lib/memory.h"
 
 #include "arch/x86_64/cpu/msr.h"
 #include "arch/x86_64/fpu/fpu.h"
@@ -506,13 +507,9 @@ uint64_t setup_tls(const uint8_t* image, uint64_t tls_off, uint64_t filesz, uint
         return 0;
     }
     uint8_t* dst = reinterpret_cast<uint8_t*>(block);
-    for (uint64_t i = 0; i < memsz; ++i) {
-        dst[i] = 0;
-    }
+    memset(dst, 0, memsz);
     const uint8_t* src = image + tls_off;
-    for (uint64_t i = 0; i < filesz; ++i) {
-        dst[i] = src[i];
-    }
+    memcpy(dst, src, filesz);
     return tcb;
 }
 
@@ -2615,11 +2612,11 @@ int64_t process_vm_rw(int64_t pid, uint64_t local_iov, uint64_t liovcnt,
         unsigned char* rp = reinterpret_cast<unsigned char*>(direct_map(rpa)) +
                             (r.base & (PAGE - 1));
         if (write) {
-            for (uint64_t i = 0; i < chunk; ++i) rp[i] = lp[i];
+            memcpy(rp, lp, chunk);
             /* 写进文件映射（MAP_SHARED）的缓存页：置脏由 kflushd/fsync 落盘。 */
             if (wenkernel_pagecache_owns(rpa)) wenkernel_pagecache_note_dirty(rpa);
         } else {
-            for (uint64_t i = 0; i < chunk; ++i) lp[i] = rp[i];
+            memcpy(lp, rp, chunk);
             if (wenkernel_pagecache_owns(lpa)) wenkernel_pagecache_note_dirty(lpa);
         }
         total += static_cast<int64_t>(chunk);

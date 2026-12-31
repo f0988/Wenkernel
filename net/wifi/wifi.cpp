@@ -34,10 +34,6 @@ WifiDev* dev_at(unsigned dev) {
     return dev < kMaxWifiDevs && s_devs[dev].used ? &s_devs[dev] : nullptr;
 }
 
-unsigned dev_index(const WifiDev* w) {
-    return static_cast<unsigned>(w - s_devs);
-}
-
 void copy_ssid(char* dst, const char* src) {
     unsigned i = 0;
     if (src != nullptr) {

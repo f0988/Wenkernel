@@ -96,7 +96,6 @@ void irq_enable() { __asm__ volatile("sti" ::: "memory"); }
 void uw64(u64 addr, u64 v) { *reinterpret_cast<volatile u64*>(addr) = v; }
 void uw32(u64 addr, u32 v) { *reinterpret_cast<volatile u32*>(addr) = v; }
 u64 ur64(u64 addr) { return *reinterpret_cast<volatile u64*>(addr); }
-u32 ur32(u64 addr) { return *reinterpret_cast<volatile u32*>(addr); }
 
 bool is_stop_signal(int sig) {
     return sig == SIGSTOP || sig == SIGTSTP || sig == SIGTTIN || sig == SIGTTOU;

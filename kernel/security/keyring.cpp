@@ -7,6 +7,7 @@
 #include "kernel/security/keyring.h"
 
 #include "kernel/fs/vfs.h"
+#include "kernel/lib/memory.h"
 #include "kernel/sched/task.h"
 #include "kernel/security/caps.h"
 
@@ -96,18 +97,11 @@ struct IrqGuard {
 };
 
 void zero_bytes(void* dst, unsigned long long len) {
-    unsigned char* p = static_cast<unsigned char*>(dst);
-    for (unsigned long long i = 0; i < len; i++) {
-        p[i] = 0;
-    }
+    memset(dst, 0, len);
 }
 
 void copy_bytes(void* dst, const void* src, unsigned long long len) {
-    unsigned char* d = static_cast<unsigned char*>(dst);
-    const unsigned char* s = static_cast<const unsigned char*>(src);
-    for (unsigned long long i = 0; i < len; i++) {
-        d[i] = s[i];
-    }
+    memcpy(dst, src, len);
 }
 
 unsigned long long str_len(const char* s, unsigned long long cap) {
@@ -140,9 +134,7 @@ bool copy_str(char* dst, unsigned long long cap, const char* src) {
     if (n >= cap) {
         return false;
     }
-    for (unsigned long long i = 0; i < n; i++) {
-        dst[i] = src[i];
-    }
+    memcpy(dst, src, n);
     dst[n] = 0;
     return true;
 }
