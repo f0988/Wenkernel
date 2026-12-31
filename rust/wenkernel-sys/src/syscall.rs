@@ -7567,6 +7567,41 @@ fn sys_getsockopt(fd: u64, level: u64, optname: u64, optval: u64, optlen: u64) -
             }
             return 0;
         }
+        /* SO_PEERPIDFD=77：为已连接 AF_UNIX 对端创建 pidfd。
+         * 旧实现落入下面「其余选项按 0 回报」分支，返回成功但把 pidfd 写成
+         * 0；systemd 的 getpeerpidfd() 因此拿到 pidfd=0，随后 sd_bus_close()
+         * 先关掉 input_fd=0、再 safe_close(b->pidfd=0) 撞 EBADF 断言 abort。 */
+        if optname == 77 {
+            let mut pid = 0u32;
+            let mut uid = 0u32;
+            let mut gid = 0u32;
+            let r = unsafe { wenkernel_net_unix_peercred(sid, &mut pid, &mut uid, &mut gid) };
+            if r < 0 {
+                return r;
+            }
+            let mut outfd: i32 = -1;
+            let rc = unsafe { wenkernel_vfs_pidfd_open(pid as i64, 0, &mut outfd) };
+            if rc < 0 {
+                return rc as i64;
+            }
+            /* Linux pidfd 默认带 O_CLOEXEC。 */
+            let _ = unsafe { wenkernel_vfs_fd_set_cloexec(outfd as i64, 1) };
+            if !unsafe { copy_to_user(optval as *mut u8, outfd.to_ne_bytes().as_ptr(), 4) } {
+                unsafe { wenkernel_vfs_close(outfd as i64) };
+                return -EFAULT;
+            }
+            let four = 4u32;
+            if !unsafe { copy_to_user(optlen as *mut u8, four.to_ne_bytes().as_ptr(), 4) } {
+                unsafe { wenkernel_vfs_close(outfd as i64) };
+                return -EFAULT;
+            }
+            return 0;
+        }
+    }
+    /* SO_PEERPIDFD 是 AF_UNIX 专属选项，其它 socket 按 Linux 返 ENOPROTOOPT，
+     * 不能落入下面伪造成功的分支。 */
+    if optname == 77 {
+        return -ENOPROTOOPT;
     }
     /* SO_ERROR=4 恒 0；其余选项按 0 回报（原行为）。 */
     let zero = 0u32;
@@ -13876,11 +13911,34 @@ fn usys_trace_ret(ret: u64) {
     unsafe { serial_write(buf.as_ptr(), p) };
 }
 
+/// M36 诊断：close(fd) 返回 -EBADF 时无条件打印（systemd `safe_close()` 断言
+/// abort 的触发点）。记录 fd / 当前 pid / 用户返回 RIP，便于定位是谁把
+/// 该 fd 提前清掉、以及 systemd 在哪个调用点以为它还开着。
+fn usys_close_ebadf_diag(nr: u64, a1: u64, ret: u64, rip: u64) {
+    let signed = ret as i64;
+    if signed == -EBADF && nr == SYS_CLOSE {
+        let mut buf = [0u8; 160];
+        let mut p = 0usize;
+        fmt_str_into(&mut buf, &mut p, b"[usys] close EBADF fd=");
+        fmt_dec_into(&mut buf, &mut p, a1);
+        fmt_str_into(&mut buf, &mut p, b" pid=");
+        fmt_dec_into(&mut buf, &mut p, unsafe { wenkernel_current_pid() });
+        fmt_str_into(&mut buf, &mut p, b" rip=");
+        fmt_hex_into(&mut buf, &mut p, rip);
+        fmt_str_into(&mut buf, &mut p, b"\r\n");
+        unsafe { serial_write(buf.as_ptr(), p) };
+    }
+}
+
 /// syscall 入口桩调用的分发器。
 #[unsafe(no_mangle)]
 pub extern "C" fn syscall_dispatch(frame: *mut SyscallFrame) -> u64 {
     let ret = syscall_dispatch_inner(frame);
     usys_trace_ret(ret);
+    if !frame.is_null() {
+        let f = unsafe { &*frame };
+        usys_close_ebadf_diag(f.rax, f.rdi, ret, f.rcx);
+    }
     ret
 }
 
