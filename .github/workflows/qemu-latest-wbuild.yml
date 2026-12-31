@@ -26,8 +26,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
+            build-essential \
             qemu-system-x86 \
-            nasm gcc g++ make \
+            nasm gcc g++ make binutils \
+            musl-tools \
             grub-pc-bin grub-common xorriso mtools \
             cpio gzip unzip curl python3
 
