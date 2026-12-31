@@ -822,9 +822,7 @@ int unix_recv_scm(int id, void* buffer, unsigned capacity, unsigned* out_len,
                 char name[kUnixPathMax];
                 channel_get(src, reinterpret_cast<uint8_t*>(name), name_len);
                 if (out_src_name != nullptr && out_src_len != nullptr) {
-                    for (unsigned i = 0; i < name_len; i++) {
-                        out_src_name[i] = name[i];
-                    }
+                    memcpy(out_src_name, name, name_len);
                     *out_src_len = name_len;
                 }
                 deliver = record > capacity ? capacity : record;
