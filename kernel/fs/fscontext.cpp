@@ -3,6 +3,7 @@
 #include "kernel/fs/fscontext.h"
 
 #include "kernel/fs/vfs.h"
+#include "kernel/lib/memory.h"
 
 namespace wenkernel::vfs {
 namespace {
@@ -83,7 +84,7 @@ int copy_str(const char* src, char* out, int cap) {
     if (out == nullptr || cap <= 0) return -WENKERNEL_EINVAL;
     const unsigned long long n = str_len(src);
     if (n + 1 > (unsigned long long)cap) return -WENKERNEL_ERANGE;
-    for (unsigned long long i = 0; i < n; i++) out[i] = src[i];
+    memcpy(out, src, n);
     out[n] = '\0';
     return 0;
 }
