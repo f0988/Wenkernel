@@ -887,14 +887,7 @@ int setcrtc_core(unsigned crtc_id, unsigned fb_id, unsigned x, unsigned y,
     }
     ModeInfo want;
     fill_modeinfo(&want);
-    /* freestanding：自写字节比较（memory.h 只有 memcpy/memset）。 */
-    const auto* a = reinterpret_cast<const unsigned char*>(mode);
-    const auto* b = reinterpret_cast<const unsigned char*>(&want);
-    unsigned diff = 0;
-    for (unsigned i = 0; i < sizeof(ModeInfo); i++) {
-        diff |= static_cast<unsigned>(a[i] ^ b[i]);
-    }
-    if (diff != 0) {
+    if (memcmp(mode, &want, sizeof(ModeInfo)) != 0) {
         return -kErrInval;
     }
     if (find_fb(fb_id) < 0) {
