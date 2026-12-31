@@ -2287,8 +2287,8 @@ extern "C" long long wenkernel_drm_ioctl(int fd, unsigned int req,
         const unsigned out_n = c.count_props < n ? c.count_props : n;
         uint32_t props[16];
         uint64_t values[16];
+        memcpy(props, ids, out_n * sizeof(unsigned));
         for (unsigned i = 0; i < out_n; i++) {
-            props[i] = ids[i];
             values[i] = prop_get_locked(c.obj_id, ids[i]);
         }
         /* 先写值再写 id（两者都是独立数组，任一处失败按 EFAULT 处理）。 */
