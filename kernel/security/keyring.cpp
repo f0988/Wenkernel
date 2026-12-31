@@ -134,9 +134,7 @@ bool copy_str(char* dst, unsigned long long cap, const char* src) {
     if (n >= cap) {
         return false;
     }
-    for (unsigned long long i = 0; i < n; i++) {
-        dst[i] = src[i];
-    }
+    memcpy(dst, src, n);
     dst[n] = 0;
     return true;
 }
