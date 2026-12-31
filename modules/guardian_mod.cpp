@@ -105,14 +105,16 @@ void copy_string(char* dst, unsigned cap, const char* src) {
     if (dst == nullptr || cap == 0) {
         return;
     }
-    unsigned i = 0;
+    unsigned n = 0;
     if (src != nullptr) {
-        while (i + 1 < cap && src[i] != '\0') {
-            dst[i] = src[i];
-            i++;
+        while (n + 1 < cap && src[n] != '\0') {
+            n++;
+        }
+        if (n > 0) {
+            memcpy(dst, src, n);
         }
     }
-    dst[i] = '\0';
+    dst[n] = '\0';
 }
 
 Handle make_handle(unsigned index, unsigned generation) {
@@ -1131,6 +1133,6 @@ static void guardian_mod_exit(void) {
     (void)wenkernel_guardian_modops_install(nullptr);
 }
 
-WENKERNEL_MODULE_DEFINE("guardian", "1.0", guardian_mod_init, guardian_mod_exit);
+WENKERNEL_MODULE_DEFINE("guardian", "1.1", guardian_mod_init, guardian_mod_exit);
 
 
