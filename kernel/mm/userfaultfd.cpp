@@ -6,6 +6,7 @@
 #include "config/serial.h"
 #include "drivers/drm/drm.h"
 #include "kernel/fs/pagecache.h"
+#include "kernel/lib/memory.h"
 #include "kernel/mm/pgref.h"
 #include "kernel/mm/pmm.h"
 #include "kernel/mm/swap.h"
@@ -84,14 +85,11 @@ inline bool irq_enabled() {
 }
 
 void byte_copy(void* d, const void* s, uint64_t n) {
-    unsigned char* x = static_cast<unsigned char*>(d);
-    const unsigned char* y = static_cast<const unsigned char*>(s);
-    for (uint64_t i = 0; i < n; ++i) x[i] = y[i];
+    memcpy(d, s, n);
 }
 
 void byte_zero(void* d, uint64_t n) {
-    unsigned char* x = static_cast<unsigned char*>(d);
-    for (uint64_t i = 0; i < n; ++i) x[i] = 0;
+    memset(d, 0, n);
 }
 
 inline bool page_aligned(uint64_t va) { return (va & (PAGE - 1)) == 0; }
