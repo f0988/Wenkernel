@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "kernel/ns/ns.h"
 
+#include "kernel/lib/memory.h"
 #include "kernel/sched/signal.h"
 #include "kernel/sched/task.h"
 
@@ -33,8 +34,7 @@ bool s_ready = false;
 u64 s_next_id = 4026531900ULL;
 
 void zero(void* p, unsigned long n) {
-    unsigned char* b = static_cast<unsigned char*>(p);
-    for (unsigned long i = 0; i < n; ++i) b[i] = 0;
+    memset(p, 0, n);
 }
 
 int str_len(const char* s) {
@@ -695,7 +695,7 @@ long link_text(u64 global_pid, int kind, char* buf, unsigned long len) {
     tmp[n++] = ']';
     unsigned long copy = static_cast<unsigned long>(n);
     if (copy > len) copy = len;
-    for (unsigned long i = 0; i < copy; ++i) buf[i] = tmp[i];
+    memcpy(buf, tmp, copy);
     return static_cast<long>(copy);
 }
 
@@ -708,7 +708,7 @@ long uname_field(int field, char* buf, unsigned long len) {
     const char* s = field == 1 ? p->uts->domainname : p->uts->nodename;
     long n = str_len(s);
     if (static_cast<unsigned long>(n) > len) n = static_cast<long>(len);
-    for (long i = 0; i < n; ++i) buf[i] = s[i];
+    memcpy(buf, s, n);
     return n;
 }
 
@@ -989,7 +989,7 @@ long user_setgroups_text(unsigned pid, char* buf, unsigned long len) {
     unsigned long n = 0;
     while (s[n]) ++n;
     if (n > len) n = len;
-    for (unsigned long i = 0; i < n; ++i) buf[i] = s[i];
+    memcpy(buf, s, n);
     return static_cast<long>(n);
 }
 
