@@ -4,6 +4,7 @@
 
 #include "kernel/fs/vfs.h"
 #include "kernel/lib/klog.h"
+#include "kernel/lib/memory.h"
 #include "kernel/sched/task.h"
 
 #define BPF_MOD "sec"
@@ -57,14 +58,11 @@ void lock() {
 void unlock() { __atomic_clear(&g_lock, __ATOMIC_RELEASE); }
 
 bool bytes_equal(const uint8_t* a, const uint8_t* b, unsigned n) {
-    for (unsigned i = 0; i < n; ++i) {
-        if (a[i] != b[i]) return false;
-    }
-    return true;
+    return memcmp(a, b, n) == 0;
 }
 
 void bytes_copy(uint8_t* dst, const uint8_t* src, unsigned n) {
-    for (unsigned i = 0; i < n; ++i) dst[i] = src[i];
+    memcpy(dst, src, n);
 }
 
 int find_entry(const BpfMap* m, const uint8_t* key) {
