@@ -305,6 +305,9 @@ void dispatch_pressure(const PressureEvents& events) {
         }
     }
 
+    if (count == 0) {
+        return;
+    }
     for (unsigned e = 0; e < events.count; e++) {
         const PendingPressure& event = events.items[e];
         for (unsigned i = 0; i < count; i++) {
@@ -2255,6 +2258,6 @@ static void wrc_mod_exit(void) {
     (void)wenkernel_wrc_modops_install(nullptr);
 }
 
-WENKERNEL_MODULE_DEFINE("wrc", "1.0", wrc_mod_init, wrc_mod_exit);
+WENKERNEL_MODULE_DEFINE("wrc", "1.1", wrc_mod_init, wrc_mod_exit);
 
 
