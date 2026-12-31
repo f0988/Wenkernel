@@ -132,13 +132,19 @@ const Device* find_device_const(unsigned ifindex) {
 }
 
 void copy_name(char* dst, unsigned dst_len, const char* src) {
-    unsigned i = 0;
+    if (dst_len == 0) {
+        return;
+    }
+    unsigned n = 0;
     if (src != nullptr) {
-        for (; i + 1 < dst_len && src[i] != '\0'; i++) {
-            dst[i] = src[i];
+        while (n + 1 < dst_len && src[n] != '\0') {
+            n++;
+        }
+        if (n > 0) {
+            memcpy(dst, src, n);
         }
     }
-    dst[i] = '\0';
+    dst[n] = '\0';
 }
 
 unsigned ready_queues(const Device& dev) {
@@ -834,6 +840,6 @@ static void accel_mod_exit(void) {
     (void)wenkernel_accel_modops_install(nullptr);
 }
 
-WENKERNEL_MODULE_DEFINE("accel", "1.0", accel_mod_init, accel_mod_exit);
+WENKERNEL_MODULE_DEFINE("accel", "1.1", accel_mod_init, accel_mod_exit);
 
 
