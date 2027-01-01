@@ -5,7 +5,8 @@ WenOS（WenKernel）：x86_64 宏内核（C++23/C11 freestanding + Rust 2024 `no
 ## 构建 / 运行 / 验证
 
 - 唯一构建入口是 `wbuild.toml`（WBuild >= 0.2.0）。不要手拼编译命令；新增/重命名/删除源码时同步更新 `wbuild.toml` 和 `INDEX.md`。
-- 构建：`wbuild build`（debug）/ `wbuild build -p release`。
+- 构建：`wbuild build`（debug）/ `wbuild build -p test`（优化 + 自测）/ `wbuild build -p release`。
+- 构建期功能开关用 `wbuild.toml` 的 `[profiles.*].defines` 注入，缺省值在 `config/build.h`；现有 `WENKERNEL_SELFTEST`：release 默认 `0`，debug/test 默认 `1`（`test` 继承 debug 并设 `opt=2, debug=false`），代码中按 `#if WENKERNEL_SELFTEST` 保护启动自测调用。profile `defines` 只进 C/C++ 编译命令，不传给 custom 目标（cargo/脚本）。
 - 启动 QEMU：`wbuild run qemu`（依赖 ISO 构建）。QEMU 不会自动退出；脚本化运行用 `timeout 90 wbuild run qemu`。
 - 串口日志：`wbuild run qemu` 默认写 `out/serial.log`（见 `tools/wbuild/qemu.sh`）；需要直连终端用 `WENKERNEL_SERIAL_STDIO=1 wbuild run qemu`；跟日志用 `wbuild task serial` 或 `tail -n 200 -f out/serial.log`。
 - QEMU 运行期开关由 `tools/wbuild/qemu.sh` 读取（如 `WENKERNEL_BOOT=uefi`、`WENKERNEL_Q35`、`WENKERNEL_VIRTIO_NET`、`WENKERNEL_DISKROOT`、`WENKERNEL_ROOTFS_IMAGE`、`WENKERNEL_MEM`、`WENKERNEL_GDB`、`WENKERNEL_SERIAL_STDIO` 等）；以脚本实现为准。

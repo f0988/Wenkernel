@@ -37,8 +37,11 @@ WenKernel 主要在 Linux/WSL 环境中构建（脚本为 bash），构建入口
 # 构建
 wbuild build
 
-# 构建发布版本
+# 构建发布版本（默认关闭启动自测）
 wbuild build -p release
+
+# 构建优化版验证镜像（继承 debug 的构建开关，含启动自测）
+wbuild build -p test
 
 # QEMU 启动（BIOS/GRUB）
 wbuild run qemu
@@ -52,6 +55,22 @@ QEMU 默认不会自动退出；脚本化运行时可自行加超时，例如：
 ```bash
 timeout 90 wbuild run qemu
 ```
+
+### 构建开关与 profile
+
+构建期功能开关由 `wbuild.toml` 的 `[profiles.*].defines` 注入，缺省值在
+`config/build.h` 中定义（代码中使用 `#if WENKERNEL_SELFTEST`，头文件用 `#ifndef` 兜底）：
+
+- `WENKERNEL_SELFTEST`：启动链中的内核自测与自测线程。
+  - `release`：默认关闭（`=0`），不执行自测，也不链接自测静态辅助代码。
+  - `debug`（默认 profile）：开启（`=1`），保持完整启动自测。
+  - `test`：继承 `debug` 的开关，采用 `opt=2, debug=false` 的优化构建，仍开启自测。
+  - 直接编译未传宏时由 `config/build.h` 保守默认 `0`。
+
+注意：profile 的 `defines` 只作用于 wbuild 的 C/C++ 目标，不会自动传给
+`custom` 目标（cargo / shell 脚本）。运行期命令行开关（如
+`wenkernel_blk_selftest=1`、`wenkernel_fs_selftest=1`）仍受
+`WENKERNEL_SELFTEST` 约束：关闭该宏时不会被编译进内核。
 
 ### 常用环境变量
 

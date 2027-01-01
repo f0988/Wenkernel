@@ -626,8 +626,27 @@ platforms = ["unix"]
 cmd = "bash tools/fetch-alpine-rootfs.sh"
 
 # ---------------------------------------------------------------------------
-# profile
+# profile 与构建期功能开关
+#
+# 约定：
+#   - release 默认关闭启动自测（WENKERNEL_SELFTEST=0）；
+#   - debug 默认开启，供本地开发与回归使用；
+#   - test 继承 debug 的开关并采用优化构建（等价发布优化 + 自测），按需使用
+#     `wbuild build -p test`。
+# 开关以 C/C++ 宏（config/build.h 提供缺省值）注入；profile.defines 只会
+# 进入 wbuild 的 C/C++ 编译命令，不会传给 custom 目标（cargo/脚本）。
 # ---------------------------------------------------------------------------
+[profiles.debug]
+opt = 0
+debug = true
+defines = ["WENKERNEL_SELFTEST=1"]
+
+[profiles.test]
+extends = "debug"
+opt = 2
+debug = false
+
 [profiles.release]
 opt = 2
 debug = false
+defines = ["WENKERNEL_SELFTEST=0"]

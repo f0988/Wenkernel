@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "arch/x86_64/acpi/acpi.h"
 #include "arch/x86_64/apic/ioapic.h"
 #include "arch/x86_64/apic/lapic.h"
@@ -392,6 +393,7 @@ bool launch_persistent_init() {
     return init_boot;
 }
 
+#if WENKERNEL_SELFTEST
 /* M11.15：磁盘根可写挂载的端到端写回归用的临时路径。该文件只在
  * `wenkernel_fs_selftest=1` 时出现，且无论成败都会在测完删掉。 */
 static const char* const kFsTestPath = "/wenkernel-selftest.tmp";
@@ -491,6 +493,7 @@ static int disk_write_selftest() {
     }
     return 1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace
 
@@ -523,6 +526,7 @@ extern "C" long long wenkernel_machine_poweroff(void) {
  * dist 模式下 kmain 上下文就是 idle（pid 0、pgid/sid 0），原地调用必然
  * FAIL；改为创建一个内核线程跑两条自测，kmain 在 drain 循环里等它退出
  * 后收结果（与 futex 自测线程同一模式）。 */
+#if WENKERNEL_SELFTEST
 static bool s_selftest_tty_ok = false;
 static bool s_selftest_syscall_ok = false;
 static bool s_selftest_ns_ok = false;
@@ -538,6 +542,7 @@ static void selftest_thread_run(void* /*arg*/) {
     /* M22：pty 行规程自测（不依赖真实输入设备，纯软件状态机）。 */
     s_selftest_pty_ok = wenkernel::pty::selftest();
 }
+#endif /* WENKERNEL_SELFTEST */
 
 extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     /* M11.1：最先建立 BSP 的 per-CPU GS 基址——此后所有 this_cpu()
@@ -861,6 +866,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     /* M29：Linux .ko 加载自测（低地址恒等映射分配 + .modinfo/__this_module/
      * init_module + printk/kmalloc 导出）。放在子系统模块之前，失败时不会
      * 与 guardian/accel/wrc 的 FAIL 混在一起。 */
+#if WENKERNEL_SELFTEST
     {
         serial_puts_line(
             "[mod] linux .ko loader selftest (embedded wenko_hello.ko) ...");
@@ -879,6 +885,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
         serial_write_str(linux_ko_ok ? "PASS" : "FAIL");
         serial_write_str("\r\n");
     }
+#endif /* WENKERNEL_SELFTEST */
 
     {
         const long long mod_guardian_rc =
@@ -956,11 +963,13 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     serial_write_str("\r\n");
 
     /* M9.12：网络加速器自测（假驱动，多队列/满队列/DMA 生命周期/回退）。 */
+#if WENKERNEL_SELFTEST
     const bool net_accel_ok =
         net_link_ok && wenkernel::net::accel::selftest();
     serial_write_str("[net] accelerator self-test -> ");
     serial_write_str(net_accel_ok ? "PASS" : "FAIL");
     serial_write_str("\r\n");
+#endif /* WENKERNEL_SELFTEST */
 
     wenkernel::virtio::register_blk_driver();
     wenkernel::virtio::register_net_driver();
@@ -987,6 +996,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
 
     /* M9.15：virtio-input 键盘（QEMU `-device virtio-keyboard-pci`）。
      * 无设备时 SKIP；有设备时验证键码/修饰键/Ctrl 译码与队列挂载。 */
+#if WENKERNEL_SELFTEST
     const int input_st = wenkernel::virtio::input_selftest();
     serial_write_str("[virtio] input self-test -> ");
     serial_write_str(input_st > 0 ? "PASS" : (input_st < 0 ? "SKIP" : "FAIL"));
@@ -1006,10 +1016,12 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
         serial_write_str(p9_st > 0 ? "PASS" : (p9_st < 0 ? "SKIP" : "FAIL"));
         serial_write_str("\r\n");
     }
+#endif /* WENKERNEL_SELFTEST */
 
     /* M11.2：DRM/KMS-lite（virtio-gpu 优先、fbcon 32bpp 兜底）。
      * 必须在设备 probe 之后（后端就绪）、devfs 挂载之前（card0 可见性）。 */
     wenkernel::drm::init();
+#if WENKERNEL_SELFTEST
     const int drm_st = wenkernel::drm::selftest();
     serial_write_str("[drm] self-test -> ");
     if (drm_st > 0) {
@@ -1025,9 +1037,11 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     serial_write_str("[guardian] self-test -> ");
     serial_write_str(guardian_ok ? "PASS" : "FAIL");
     serial_write_str("\r\n");
+#endif /* WENKERNEL_SELFTEST */
     wenkernel::guardian::log_summary();
 
     /* M9.14：中断驱动化基础设施自测（无硬件依赖，每次 boot 全跑）。 */
+#if WENKERNEL_SELFTEST
     const bool msi_st = wenkernel::arch::msi_selftest();
     serial_write_str("[msi] core self-test -> ");
     serial_write_str(msi_st ? "PASS" : "FAIL");
@@ -1040,12 +1054,14 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     serial_write_str("[bh] self-test -> ");
     serial_write_str(bh_st ? "PASS" : "FAIL");
     serial_write_str("\r\n");
+#endif /* WENKERNEL_SELFTEST */
 
     /* 块设备验收（默认关闭；QEMU 用 grub 的 "QEMU device test" 菜单或 cmdline
      * `wenkernel_blk_selftest=1` 显式开启）。selftest 已改为无损（blk 层共享的
      * blk_selftest_rw：对最后一个 LBA 读原内容 → 写 pattern → 比对 → 写回原
      * 内容 → 比对），对真机 OS 盘开启也不会毁 GPT 备份头；`wenkernel_blk_fault=1`
      * 注入一次 I/O 错误，验证 Guardian recover -> 驱动 reset 后设备仍可读。 */
+#if WENKERNEL_SELFTEST
     char blk_selftest_flag[8] = {0};
     if (cmdline_find_value(bp, "wenkernel_blk_selftest", blk_selftest_flag,
                            sizeof(blk_selftest_flag)) &&
@@ -1077,19 +1093,23 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
         serial_write_str(rc > 0 ? "PASS" : (rc < 0 ? "SKIP" : "FAIL"));
         serial_write_str("\r\n");
     }
+#endif /* WENKERNEL_SELFTEST */
 
     /* M14.1：MBR/GPT 分区表解析。必须晚于所有块设备驱动的 probe（设备已注册），
      * 早于根挂载（`root=/dev/vda2` 按名字解析槽位）与 swap 启用。整盘裸设备
      * （无分区表）保持既有行为，不产生任何新设备。 */
     {
+#if WENKERNEL_SELFTEST
         serial_write_str("[blk] partition parser self-test -> ");
         serial_puts_line(wenkernel::blk::part_selftest() ? "PASS" : "FAIL");
+#endif
         const unsigned parts = wenkernel::blk::part_scan_all();
         serial_write_str("[blk] partitions -> ");
         serial_write_dec(parts);
         serial_write_str(parts > 0 ? "\r\n" : " (none; whole disks only)\r\n");
     }
 
+#if WENKERNEL_SELFTEST
     /* M14.5：块设备身份解析（root=UUID/LABEL/PARTUUID/PARTLABEL）。自测在
      * 内存盘上构造 ext2/FAT 超级块与人工分区身份，不碰真实磁盘。 */
     serial_write_str("[blk] blkid self-test -> ");
@@ -1100,6 +1120,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
      * 完全不碰真实磁盘，所以无条件运行。 */
     serial_write_str("[vfat] backend self-test -> ");
     serial_puts_line(wenkernel_fat_selftest() ? "PASS" : "FAIL");
+#endif /* WENKERNEL_SELFTEST */
 
     /* M14.3：loop 设备自测的镜像文件建在 tmpfs 根上，必须等 `vfs_init()` +
      * tmpfs 注册之后才能跑——它原先放在这里（块设备自测段内），此时根文件
@@ -1133,6 +1154,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     serial_write_str(")\r\n");
 
     /* M10.20：DHCP 客户端报文构造/解析单元自测（不发包、不依赖设备）。 */
+#if WENKERNEL_SELFTEST
     const int dhcp_st = wenkernel::net::dhcp_selftest();
     serial_write_str("[dhcp] self-test -> ");
     serial_write_str(dhcp_st > 0 ? "PASS" : "FAIL");
@@ -1143,6 +1165,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     serial_write_str("[net] icmp self-test -> ");
     serial_write_str(icmp_st > 0 ? "PASS" : "FAIL");
     serial_write_str("\r\n");
+#endif /* WENKERNEL_SELFTEST */
 
     /* M35：IPv6（链路本地/RA/邻居发现/ICMPv6/UDP6）。 */
     const bool ipv6_init_ok = wenkernel::net::ipv6_init();
@@ -1150,10 +1173,12 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     serial_write_str(ipv6_init_ok ? "PASS" : "FAIL");
     serial_write_str("\r\n");
 
+#if WENKERNEL_SELFTEST
     const int ipv6_st = wenkernel::net::ipv6_selftest();
     serial_write_str("[net] ipv6 self-test -> ");
     serial_write_str(ipv6_st > 0 ? "PASS" : "FAIL");
     serial_write_str("\r\n");
+#endif /* WENKERNEL_SELFTEST */
 
     /* M10.17 DNS 排查结论（已收敛，探针移除）：musl 报 EAI_AGAIN 而内核
      * 收发正常，根因是 QEMU slirp 转发的宿主 DNS 偶发慢过 musl 默认 5s
@@ -1199,10 +1224,12 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     }
     serial_puts_line("[sched] all kernel threads finished");
 
+#if WENKERNEL_SELFTEST
     const bool wrc_selftest_ok = wenkernel::wrc::selftest();
     serial_write_str("[wrc] core self-test -> ");
     serial_write_str(wrc_selftest_ok ? "PASS" : "FAIL");
     serial_write_str("\r\n");
+#endif /* WENKERNEL_SELFTEST */
     /* selftest 结尾会 re-init 并保留并发用例的组/配额状态，这里不能用
      * init() 判定控制器可用（必返回 AlreadyInitialized）；ready() 即就绪。 */
     const bool wrc_init_ok =
@@ -1216,6 +1243,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     serial_write_str("[wrc] accounting hooks -> ");
     serial_write_str(wrc_account_ok ? "PASS" : "FAIL");
     serial_write_str("\r\n");
+#if WENKERNEL_SELFTEST
     const bool wrc_account_selftest_ok =
         wrc_account_ok && wenkernel::wrc::account::selftest();
     serial_write_str("[wrc] accounting self-test -> ");
@@ -1242,6 +1270,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     serial_puts_line(wenkernel::mm::userfaultfd_selftest() ? "PASS" : "FAIL");
     serial_write_str("[pcache] self-test -> ");
     serial_puts_line(wenkernel::pcache::selftest() ? "PASS" : "FAIL");
+#endif /* WENKERNEL_SELFTEST */
 
     serial_puts_line("[syscall] installing SYSCALL/SYSRET MSRs (dual ABI) ...");
     wenkernel::arch::syscall_init();
@@ -1249,6 +1278,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     serial_write_hex(wenkernel::arch::syscall_entry_address());
     serial_write_str("\r\n");
 
+#if WENKERNEL_SELFTEST
     /* M10.33：恢复两条被 a975513 摘掉的自测——tty 行规程自测的 M10.33 段
      * 依赖 current() 的 pgid/sid（前台组/控制会话校验），syscall 号表自测的
      * M10.33 段依赖组投递与 ioctl TIOCSPGRP/TIOCGPGRP，两者都必须在调度器
@@ -1292,10 +1322,16 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
     serial_write_str("[pty] self-test -> ");
     serial_write_str(s_selftest_pty_ok ? "PASS" : "FAIL");
     serial_write_str("\r\n");
+#endif /* WENKERNEL_SELFTEST */
 
     serial_puts_line("[vfs] mounting tmpfs at / ...");
     wenkernel::vfs::vfs_init();
     if (wenkernel_tmpfs_register()) {
+        /* M20.8：把 blk_register 交给 Rust 侧的 RBD 客户端（ceph.rs）。
+         * 钩子必须在任何 rbd attach 之前装好；只是存一个函数指针，
+         * 没有设备也不会做任何事。 */
+        wenkernel_blk_install_rbd_hook();
+#if WENKERNEL_SELFTEST
         /* M14.3：loop 设备自测（镜像文件 = tmpfs 上的一个普通文件）。必须
          * 在根 tmpfs 挂好之后，且要在磁盘根替换根之前跑——否则镜像文件所在
          * 的超级块会被换掉，重新打开读回那一步就找不到文件了。 */
@@ -1318,10 +1354,6 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
          * 所以必须排在磁盘根替换根之前。只读后端各自构造内存镜像并
          * 经 wenkernel_blk_testimage_register 注册后挂载，跑完自行 release。 */
         {
-            /* M20.8：把 blk_register 交给 Rust 侧的 RBD 客户端（ceph.rs）。
-             * 钩子必须在任何 rbd attach 之前装好；只是存一个函数指针，
-             * 没有设备也不会做任何事。 */
-            wenkernel_blk_install_rbd_hook();
             struct FsSelfTest {
                 const char* name;
                 int (*fn)(void);
@@ -1353,6 +1385,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
             }
             wenkernel_klog_set_quiet(0);
         }
+#endif /* WENKERNEL_SELFTEST */
         /* hostfwd 验收：有物理链路时在 guest:46200 常驻一个
          * 单连接回显服务；主机通过 WENKERNEL_TCP_HOSTFWD=46200 连接。 */
         if (wenkernel::net::link_up_count() > 0) {
@@ -1423,6 +1456,8 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
                         serial_puts_line(" -> FAIL (not a FAT filesystem)");
                     }
                 } else {
+                    /* 注意：这个接口名为 selftest，但实际是探测 ext2 超级块
+                     * 魔数（根挂载路径必需），不属于 WENKERNEL_SELFTEST 开关。 */
                     fs_ok = wenkernel_ext2_selftest(bslot);
                     if (!fs_ok) {
                         if (wenkernel_fat_probe(bslot)) {
@@ -1484,6 +1519,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
                 serial_puts_line(")");
                 /* M11.15：可写磁盘根的端到端写回归（cmdline 显式开启）。只读
                  * 挂载/克隆形态返回 SKIP——写路径没有可写的落盘位置可验。 */
+#if WENKERNEL_SELFTEST
                 if (mrc == 0) {
                     char fs_flag[8] = {0};
                     if (cmdline_find_value(bp, "wenkernel_fs_selftest", fs_flag,
@@ -1495,6 +1531,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
                                                 : (st > 0 ? "PASS" : "FAIL"));
                     }
                 }
+#endif /* WENKERNEL_SELFTEST */
                 if (mrc != 0) {
                     g_root_blk = -1;
                     g_root_dev[0] = 0;
@@ -1685,6 +1722,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
             serial_write_str("\r\n");
         }
 
+#if WENKERNEL_SELFTEST
         /* M11.13：/dev/fuse 连接表自测（无守护进程，只查槽位/反查）。 */
         (void)wenkernel_fuse_dev_selftest();
 
@@ -1810,6 +1848,7 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
         serial_write_str("[kcmp] self-test -> ");
         serial_write_str(kcmp_st ? "PASS" : "FAIL");
         serial_write_str("\r\n");
+#endif /* WENKERNEL_SELFTEST */
     } else {
         serial_puts_line("[vfs] tmpfs registration FAIL");
     }
