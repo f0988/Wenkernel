@@ -27,7 +27,8 @@ ALPINE_SIZE="3704088"
 ALPINE_SHA256="cdaa38cb8de3537967ee5b6c9b6cd00cc962da2b018e6eea48696bb274923012"
 ALPINE_SHA512="fca636242d782ec9c171338014bea34471b63172868898ba7bfe49a56387a2d8a1940c1602d97e470574aa17309ac79c7bcdddce1460de5454814034ec3b0374"
 MIRROR="https://dl-cdn.alpinelinux.org/alpine"
-RELDIR="latest-stable/releases/${ALPINE_ARCH}"
+# 版本从 latest-stable 滚出后，使用固定分支目录（同版本文件仍在）。
+RELDIR="${ALPINE_BRANCH}/releases/${ALPINE_ARCH}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${ROOT}/out"
