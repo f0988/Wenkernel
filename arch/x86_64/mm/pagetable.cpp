@@ -768,6 +768,44 @@ uint64_t pagetable_create_root(void) {
 }
 
 /* 自写 4 KiB 拷贝（内核无 libc）�?*/
+
+/* Privatize PML4[0] (low 1GiB identity map) so ET_EXEC low-address mappings
+ * do not mutate the shared boot/kernel page tables. Copies PDPT and its PD
+ * pages; PD leaves (2MiB huge) are kept as-is. Idempotent-ish: if PDPT is
+ * already in our ledger, assume it was privatized. */
+bool pagetable_privatize_low_user(uint64_t root_phys) {
+    if (!valid_root_phys(root_phys)) return false;
+    uint64_t* p4 = pt_at(root_phys);
+    const uint64_t e0 = p4[0];
+    if (!(e0 & PTE_PRESENT) || (e0 & PTE_HUGE)) return false;
+    const uint64_t old_pdpt_phys = e0 & PTE_ADDR_MASK;
+    if (!valid_table_phys(old_pdpt_phys)) return false;
+    if (pagetable_is_table_page(old_pdpt_phys)) {
+        /* Already a privately allocated table page (or at least ledger-tracked). */
+        return true;
+    }
+    uint64_t new_pdpt_phys = wenkernel::mm::pmm_alloc_pages_tag(0, "pg:priv-low-pdpt");
+    if (new_pdpt_phys == 0) return false;
+    ledger_add(new_pdpt_phys);
+    uint64_t* old_pdpt = pt_at(old_pdpt_phys);
+    uint64_t* new_pdpt = pt_at(new_pdpt_phys);
+    memcpy(new_pdpt, old_pdpt, 4096);
+    for (unsigned i = 0; i < 512; i++) {
+        const uint64_t e1 = new_pdpt[i];
+        if (!(e1 & PTE_PRESENT) || (e1 & PTE_HUGE)) continue;
+        const uint64_t old_pd_phys = e1 & PTE_ADDR_MASK;
+        if (!valid_table_phys(old_pd_phys)) continue;
+        if (pagetable_is_table_page(old_pd_phys)) continue;
+        uint64_t new_pd_phys = wenkernel::mm::pmm_alloc_pages_tag(0, "pg:priv-low-pd");
+        if (new_pd_phys == 0) return false;
+        ledger_add(new_pd_phys);
+        memcpy(pt_at(new_pd_phys), pt_at(old_pd_phys), 4096);
+        new_pdpt[i] = (new_pd_phys & PTE_ADDR_MASK) | (e1 & ~PTE_ADDR_MASK);
+    }
+    p4[0] = (new_pdpt_phys & PTE_ADDR_MASK) | (e0 & ~PTE_ADDR_MASK);
+    __asm__ volatile("mov %%cr3, %%rax; mov %%rax, %%cr3" ::: "rax", "memory");
+    return true;
+}
 static void copy_page(uint64_t* dst, const uint64_t* src) {
     memcpy(dst, src, 4096);
 }

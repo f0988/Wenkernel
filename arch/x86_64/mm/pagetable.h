@@ -146,6 +146,9 @@ bool pagetable_unmap_in(uint64_t root_phys, uint64_t virt);
  * 返回根页表物理地址；失败返回 0。 */
 uint64_t pagetable_create_root(void);
 
+/* Privatize low identity-map page-table subtree (PML4[0]) for user ET_EXEC mappings. */
+bool pagetable_privatize_low_user(uint64_t root_phys);
+
 /* M10.11 双重分配诊断：phys 是否是当前活动页表页（表页账本查询）。
  * uspace 在分配用户数据页后调用，命中即 pmm 把活动表页双重分配。 */
 bool pagetable_is_table_page(uint64_t phys);

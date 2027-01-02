@@ -179,6 +179,19 @@ inline bool user_range_valid(uint64_t start, uint64_t size, uint64_t limit = USE
     return end > start && end <= limit;
 }
 
+/* Low ET_EXEC mapping range (e.g. 0x400000) is allowed only for ELF image loading
+ * after PML4[0] has been privatized for the process. */
+inline bool user_elf_image_range_valid(uint64_t start, uint64_t size) {
+    if (size == 0 || size > UINT64_MAX - start) return false;
+    const uint64_t end = start + size;
+    if (end <= start) return false;
+    if (start >= USER_BASE) {
+        return end <= USER_MMAP_BASE;
+    }
+    /* Traditional ET_EXEC load area; never allow NULL/low MMIO page. */
+    return start >= 0x0000000000400000ULL && end <= USER_BASE;
+}
+
 /* Validate user mappings before the kernel dereferences a user-supplied pointer. */
 bool user_readable_range(uint64_t start, uint64_t size) {
     if (!user_range_valid(start, size)) return false;
@@ -636,10 +649,11 @@ bool map_elf_image(const uint8_t* image, uint64_t len, uint64_t load_base, ElfIm
     if ((!is_dyn && eh->e_type != ET_EXEC) || eh->e_machine != EM_X86_64_M) {
         return false;
     }
-    /* 用户程序一律不允许映射进低 1GiB 恒等映射区（PML4[0]，U/S=0 的内核区），
-     * 否则 pagetable_map 会改写 boot 静态页表并引发别名冲突。
-     * ET_EXEC 中存在低于 USER_BASE 的 LOAD 段时，整体重定位到 USER_BASE。 */
+    /* ET_EXEC 通常链接在 0x400000（低于 USER_BASE）。不能简单重定位（代码内含绝对地址），
+     * 也不能直接映射到共享的 PML4[0] identity-map 子表（会泄露内核映射）。
+     * 做法：保持原始地址加载，但先把 PML4[0] 子树私有化，再映射用户页。 */
     uint64_t map_base;
+    bool needs_low_priv = false;
     if (is_dyn) {
         load_base = align_down(load_base, PAGE);
         map_base = load_base;
@@ -649,9 +663,15 @@ bool map_elf_image(const uint8_t* image, uint64_t len, uint64_t load_base, ElfIm
             const Elf64Phdr* ph =
                 reinterpret_cast<const Elf64Phdr*>(image + eh->e_phoff + i * eh->e_phentsize);
             if (ph->p_type == PT_LOAD && ph->p_memsz > 0 && ph->p_vaddr < USER_BASE) {
-                map_base = USER_BASE;
+                needs_low_priv = true;
                 break;
             }
+        }
+    }
+
+    if (needs_low_priv) {
+        if (!pagetable_privatize_low_user(pagetable_current_root())) {
+            return false;
         }
     }
 
@@ -675,7 +695,7 @@ bool map_elf_image(const uint8_t* image, uint64_t len, uint64_t load_base, ElfIm
             const uint64_t map_start = align_down(seg_start, PAGE);
             const uint64_t map_end = align_up(seg_end, PAGE);
             if (map_end == 0 || map_end <= map_start ||
-                !user_range_valid(map_start, map_end - map_start, USER_MMAP_BASE)) {
+                !user_elf_image_range_valid(map_start, map_end - map_start)) {
                 return false;
             }
             const uint64_t entry = (is_dyn ? load_base : map_base) + eh->e_entry;
@@ -718,8 +738,21 @@ bool map_elf_image(const uint8_t* image, uint64_t len, uint64_t load_base, ElfIm
         const uint64_t first = align_down(start, PAGE);
         const uint64_t end = align_up(start + ph->p_memsz, PAGE);
         if (end == 0 || end <= first) return false;
+        if (needs_low_priv) {
+            /* Low identity-map region may be covered by 2MiB huge leaves.
+             * Split them so 4KiB user mappings can be installed. */
+            const uint64_t huge = PAGE_SIZE_2M;
+            for (uint64_t va = align_down(first, huge); va < end; va += huge) {
+                if (!pagetable_split_huge_in(pagetable_current_root(), va)) return false;
+            }
+        }
         for (uint64_t va = first; va < end; va += PAGE) {
-            if (pagetable_get(va, nullptr, nullptr)) return false;
+            if (pagetable_get(va, nullptr, nullptr)) {
+                /* For low ET_EXEC we just split identity huge pages; old mappings
+                 * in that range are kernel identity mappings and must be replaced.
+                 * For normal user-range loads, any existing mapping is an error. */
+                if (!needs_low_priv || va >= USER_BASE) return false;
+            }
         }
     }
 
@@ -1435,8 +1468,14 @@ int64_t uspace_mprotect(uint64_t addr, uint64_t len, uint64_t prot) {
     const uint64_t raw_end = addr + len;
     const uint64_t base = align_down(addr, PAGE);
     const uint64_t end = align_up(raw_end, PAGE);
-    if (end == 0 || end <= base || !user_range_valid(base, end - base)) {
+    if (end == 0 || end <= base) {
         return -EINVAL;
+    }
+    if (!user_range_valid(base, end - base)) {
+        /* Allow mprotect on low ET_EXEC mappings already present in user space. */
+        if (!(base >= 0x0000000000400000ULL && end <= USER_BASE)) {
+            return -EINVAL;
+        }
     }
 
     /* Preflight before changing permissions to avoid partial updates. */
