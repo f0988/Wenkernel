@@ -100,6 +100,11 @@ unsafe extern "C" {
     /// 暴露节点；真正的读写、行规程与 termios 都在 C++ 侧。
     /// `wenkernel_pty_used` 返回 1 表示该槽已被分配（readdir 用它枚举）。
     fn wenkernel_pty_used(index: i32) -> i32;
+
+    /* M36: /dev/fb0 linear framebuffer read/write. */
+    fn wenkernel_fb_present() -> i32;
+    fn wenkernel_fb_dev_read(buf: *mut u8, off: u64, len: u64) -> i64;
+    fn wenkernel_fb_dev_write(buf: *const u8, off: u64, len: u64) -> i64;
 }
 
 #[derive(Clone, Copy)]
@@ -123,6 +128,8 @@ enum Dev {
     Mem,
     /// M24：CMOS RTC 节点（占位；时间 syscall 已由 rtc.ko 驱动提供）。
     Rtc,
+    /// M36: /dev/fb0 linear framebuffer.
+    Fb,
 }
 
 struct Entry {
@@ -202,6 +209,7 @@ static DEVICES: &[Entry] = &[
     Entry { name: b"log", dev: Dev::Log, rdev: (1 << 8) | 3 },
     Entry { name: b"mem", dev: Dev::Mem, rdev: (1 << 8) | 1 },
     Entry { name: b"rtc", dev: Dev::Rtc, rdev: (10 << 8) | 135 },
+    Entry { name: b"fb0", dev: Dev::Fb, rdev: (29 << 8) | 0 },
 ];
 
 /* M24：符号链接目标。fd/stdin/stdout/stderr 在发行版脚本和 libc 里广泛
@@ -242,6 +250,16 @@ pub fn vt_index(ino: u64) -> i32 {
         Dev::VtActive => VT_ACTIVE,
         Dev::VtCurrent => VT_CURRENT,
         _ => -1,
+    }
+}
+
+pub fn fb_index(ino: u64) -> i32 {
+    match dev_index(ino) {
+        Some(i) => match DEVICES[i].dev {
+            Dev::Fb => 1,
+            _ => 0,
+        },
+        None => 0,
     }
 }
 
@@ -1006,6 +1024,7 @@ unsafe extern "C" fn op_read(
         /* /dev/log 与 /dev/rtc 读为 EOF；/dev/mem 不暴露真实物理内存。 */
         Dev::Log | Dev::Rtc => 0,
         Dev::Mem => -5, // EIO
+        Dev::Fb => wenkernel_fb_dev_read(buf, off, len),
         /* /dev/null 读为 EOF（0 字节）。 */
         Dev::Null => 0,
     }
@@ -1094,6 +1113,7 @@ unsafe extern "C" fn op_write(
         Dev::Log => len as i64,   /* syslog 兼容：写入丢弃 */
         Dev::Rtc => len as i64,
         Dev::Mem => -5,           // EIO
+        Dev::Fb => wenkernel_fb_dev_write(buf, off, len),
     }
 }
 
@@ -1562,6 +1582,11 @@ pub extern "C" fn wenkernel_devfs_evdev_index(ino: u64) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn wenkernel_devfs_vt_index(ino: u64) -> i32 {
     vt_index(ino)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn wenkernel_devfs_fb_index(ino: u64) -> i32 {
+    fb_index(ino)
 }
 
 /// C ABI 入口：devfs inode 是否为 DRM card0（1 = 是，0 = 否）。

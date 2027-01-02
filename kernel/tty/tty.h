@@ -116,6 +116,24 @@ unsigned wenkernel_vt_active(void);
 unsigned wenkernel_vt_current_index(void);
 void wenkernel_vt_winsize(unsigned vt, unsigned* rows, unsigned* cols);
 
+/* Linux VT / KD console ioctl support (systemd-free console session path). */
+long wenkernel_vt_openqry(void);
+long wenkernel_vt_get_state(unsigned vt, unsigned short* active,
+                            unsigned short* state, unsigned short* signal);
+long wenkernel_vt_activate(unsigned vt);
+long wenkernel_vt_wait_active(unsigned vt);
+long wenkernel_vt_disallocate(unsigned vt);
+long wenkernel_vt_release_display(unsigned vt, int arg);
+long wenkernel_vt_lock_switch(unsigned vt, int on);
+long wenkernel_vt_get_mode_data(unsigned vt, unsigned char* out8);
+long wenkernel_vt_set_mode_data(unsigned vt, const unsigned char* in8);
+long wenkernel_vt_get_kbd_mode(unsigned vt);
+long wenkernel_vt_set_kbd_mode(unsigned vt, int mode);
+long wenkernel_vt_get_kbd_meta(unsigned vt);
+long wenkernel_vt_set_kbd_meta(unsigned vt, int meta);
+long wenkernel_vt_get_kbd_led(unsigned vt);
+long wenkernel_vt_set_kbd_led(unsigned vt, int leds);
+
 #ifdef __cplusplus
 }
 #endif

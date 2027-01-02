@@ -10,6 +10,7 @@
 #include "kernel/fs/poll_wq.h"
 #include "kernel/lib/io.h"
 #include "kernel/sched/signal.h"
+#include "kernel/sched/sched.h"
 #include "kernel/sched/task.h"
 #include "kernel/sched/wait_queue.h"
 
@@ -1268,6 +1269,152 @@ extern "C" void wenkernel_vt_winsize(unsigned vt, unsigned* rows, unsigned* cols
     if (cols != nullptr) {
         *cols = info != nullptr ? info->cols : 80;
     }
+}
+
+namespace {
+unsigned char g_vt_mode_data[WENKERNEL_VT_COUNT][8] = {};
+unsigned g_vt_alloc_mask = 0x3Fu;
+int g_kbd_mode = 1; /* K_XLATE */
+int g_kbd_meta = 3; /* K_METABIT */
+int g_kbd_leds = 0;
+bool g_vt_lock_switch = false;
+} // namespace
+
+extern "C" long wenkernel_vt_openqry(void) {
+    for (unsigned i = 0; i < WENKERNEL_VT_COUNT; ++i) {
+        if ((g_vt_alloc_mask & (1u << i)) == 0) {
+            return static_cast<long>(i + 1);
+        }
+    }
+    return 1;
+}
+
+extern "C" long wenkernel_vt_get_state(unsigned vt, unsigned short* active,
+                                       unsigned short* state,
+                                       unsigned short* signal) {
+    if (vt >= WENKERNEL_VT_COUNT || active == nullptr || state == nullptr ||
+        signal == nullptr) {
+        return -WENKERNEL_EINVAL;
+    }
+    *active = static_cast<unsigned short>(wenkernel_vt_active() + 1);
+    *state = static_cast<unsigned short>(g_vt_alloc_mask & 0x3Fu);
+    *signal = 0;
+    return 0;
+}
+
+extern "C" long wenkernel_vt_activate(unsigned vt) {
+    if (vt >= WENKERNEL_VT_COUNT) {
+        return -WENKERNEL_EINVAL;
+    }
+    if (g_vt_lock_switch && vt != wenkernel_vt_active()) {
+        return -WENKERNEL_EPERM;
+    }
+    wenkernel_vt_set_active(vt);
+    return 0;
+}
+
+extern "C" long wenkernel_vt_wait_active(unsigned vt) {
+    if (vt >= WENKERNEL_VT_COUNT) {
+        return -WENKERNEL_EINVAL;
+    }
+    while (wenkernel_vt_active() != vt) {
+        if (sched::wenkernel_signal_pending() != 0) {
+            return -WENKERNEL_EINTR;
+        }
+        sched::sched_yield();
+    }
+    return 0;
+}
+
+extern "C" long wenkernel_vt_disallocate(unsigned vt) {
+    if (vt >= WENKERNEL_VT_COUNT) {
+        return -WENKERNEL_EINVAL;
+    }
+    g_vt_alloc_mask &= ~(1u << vt);
+    return 0;
+}
+
+extern "C" long wenkernel_vt_release_display(unsigned vt, int arg) {
+    if (vt >= WENKERNEL_VT_COUNT || arg < 0 || arg > 2) {
+        return -WENKERNEL_EINVAL;
+    }
+    return 0;
+}
+
+extern "C" long wenkernel_vt_lock_switch(unsigned vt, int on) {
+    if (vt >= WENKERNEL_VT_COUNT) {
+        return -WENKERNEL_EINVAL;
+    }
+    g_vt_lock_switch = on != 0;
+    return 0;
+}
+
+extern "C" long wenkernel_vt_get_mode_data(unsigned vt, unsigned char* out8) {
+    if (vt >= WENKERNEL_VT_COUNT || out8 == nullptr) {
+        return -WENKERNEL_EINVAL;
+    }
+    for (unsigned i = 0; i < 8; ++i) {
+        out8[i] = g_vt_mode_data[vt][i];
+    }
+    return 0;
+}
+
+extern "C" long wenkernel_vt_set_mode_data(unsigned vt, const unsigned char* in8) {
+    if (vt >= WENKERNEL_VT_COUNT || in8 == nullptr) {
+        return -WENKERNEL_EINVAL;
+    }
+    if (in8[0] != 0 && in8[0] != 1) {
+        return -WENKERNEL_EINVAL;
+    }
+    for (unsigned i = 0; i < 8; ++i) {
+        g_vt_mode_data[vt][i] = in8[i];
+    }
+    return 0;
+}
+
+extern "C" long wenkernel_vt_get_kbd_mode(unsigned vt) {
+    if (vt >= WENKERNEL_VT_COUNT) {
+        return -WENKERNEL_EINVAL;
+    }
+    return g_kbd_mode;
+}
+
+extern "C" long wenkernel_vt_set_kbd_mode(unsigned vt, int mode) {
+    if (vt >= WENKERNEL_VT_COUNT || mode < 0 || mode > 4) {
+        return -WENKERNEL_EINVAL;
+    }
+    g_kbd_mode = mode;
+    return 0;
+}
+
+extern "C" long wenkernel_vt_get_kbd_meta(unsigned vt) {
+    if (vt >= WENKERNEL_VT_COUNT) {
+        return -WENKERNEL_EINVAL;
+    }
+    return g_kbd_meta;
+}
+
+extern "C" long wenkernel_vt_set_kbd_meta(unsigned vt, int meta) {
+    if (vt >= WENKERNEL_VT_COUNT || (meta != 3 && meta != 4)) {
+        return -WENKERNEL_EINVAL;
+    }
+    g_kbd_meta = meta;
+    return 0;
+}
+
+extern "C" long wenkernel_vt_get_kbd_led(unsigned vt) {
+    if (vt >= WENKERNEL_VT_COUNT) {
+        return -WENKERNEL_EINVAL;
+    }
+    return g_kbd_leds;
+}
+
+extern "C" long wenkernel_vt_set_kbd_led(unsigned vt, int leds) {
+    if (vt >= WENKERNEL_VT_COUNT || leds < 0 || leds > 7) {
+        return -WENKERNEL_EINVAL;
+    }
+    g_kbd_leds = leds;
+    return 0;
 }
 
 } // namespace wenkernel::tty

@@ -31,6 +31,10 @@ extern "C" void wenkernel_cgroup_mem_uncharge(unsigned long long bytes);
 extern "C" void wenkernel_usys_trace_enable(void);
 /* Linux execve 语义：关闭带 FD_CLOEXEC 的 fd（定义在 kernel/fs/vfs.cpp）。 */
 extern "C" int wenkernel_vfs_close_cloexec(void);
+extern "C" int wenkernel_vfs_fb_mmap_resolve(long fd,
+                                            unsigned long long offset,
+                                            unsigned long long size,
+                                            unsigned long long* out_pa);
 
 /* 构建期 objcopy 嵌入的用户程序 ELF（见 wbuild.toml）。 */
 extern "C" {
@@ -1119,6 +1123,28 @@ int64_t uspace_mmap(uint64_t addr, uint64_t len, uint64_t prot, uint64_t flags, 
                         pagetable_unmap(undo);
                     }
                     wenkernel_drm_munmap_range(base, size);
+                    return -ENOMEM;
+                }
+            }
+            if (!(flags & MAP_FIXED)) {
+                mmap_next = base + size;
+            }
+            return static_cast<int64_t>(base);
+        }
+        /* /dev/fb0 linear framebuffer mapping. PTE_SHARED keeps
+         * release_user_page from returning framebuffer MMIO to the PMM. */
+        unsigned long long fb_pa = 0;
+        const int fb_r = wenkernel_vfs_fb_mmap_resolve(fd, offset, size, &fb_pa);
+        if (fb_r < 0) {
+            return fb_r;
+        }
+        if (fb_r == 1) {
+            const uint64_t fb_flags = prot_to_flags(prot) | PTE_SHARED;
+            for (uint64_t off = 0; off < size; off += PAGE) {
+                if (!pagetable_map(base + off, fb_pa + off, fb_flags)) {
+                    for (uint64_t undo = base; undo < base + off; undo += PAGE) {
+                        pagetable_unmap(undo);
+                    }
                     return -ENOMEM;
                 }
             }

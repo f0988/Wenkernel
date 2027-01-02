@@ -861,6 +861,61 @@ unsafe extern "C" {
     fn wenkernel_vt_bind(vt: u32);
     fn wenkernel_vt_winsize(vt: u32, rows: *mut u32, cols: *mut u32);
     fn wenkernel_vt_current_index() -> u32;
+    fn wenkernel_vt_active() -> u32;
+    fn wenkernel_vt_openqry() -> i64;
+    fn wenkernel_vt_get_state(
+        vt: u32,
+        active: *mut u16,
+        state: *mut u16,
+        signal: *mut u16,
+    ) -> i64;
+    fn wenkernel_vt_activate(vt: u32) -> i64;
+    fn wenkernel_vt_wait_active(vt: u32) -> i64;
+    fn wenkernel_vt_disallocate(vt: u32) -> i64;
+    fn wenkernel_vt_release_display(vt: u32, arg: i32) -> i64;
+    fn wenkernel_vt_lock_switch(vt: u32, on: i32) -> i64;
+    fn wenkernel_vt_get_mode_data(vt: u32, out8: *mut u8) -> i64;
+    fn wenkernel_vt_set_mode_data(vt: u32, in8: *const u8) -> i64;
+    fn wenkernel_vt_get_kbd_mode(vt: u32) -> i64;
+    fn wenkernel_vt_set_kbd_mode(vt: u32, mode: i32) -> i64;
+    fn wenkernel_vt_get_kbd_meta(vt: u32) -> i64;
+    fn wenkernel_vt_set_kbd_meta(vt: u32, meta: i32) -> i64;
+    fn wenkernel_vt_get_kbd_led(vt: u32) -> i64;
+    fn wenkernel_vt_set_kbd_led(vt: u32, leds: i32) -> i64;
+    fn wenkernel_vfs_fd_is_fb(fd: i64) -> i32;
+    fn wenkernel_fb_present() -> i32;
+    fn wenkernel_fb_set_graphics(vt: u32, on: i32) -> i32;
+    fn wenkernel_fb_get_graphics(vt: u32) -> i32;
+    fn wenkernel_fb_geometry(
+        phys: *mut u64,
+        size: *mut u64,
+        width: *mut u32,
+        height: *mut u32,
+        pitch: *mut u32,
+        depth: *mut u32,
+        rpos: *mut u32,
+        rlen: *mut u32,
+        gpos: *mut u32,
+        glen: *mut u32,
+        bpos: *mut u32,
+        blen: *mut u32,
+    ) -> i32;
+    fn wenkernel_fb_cmap_get(
+        start: u32,
+        len: u32,
+        red: *mut u16,
+        green: *mut u16,
+        blue: *mut u16,
+        transp: *mut u16,
+    ) -> i32;
+    fn wenkernel_fb_cmap_set(
+        start: u32,
+        len: u32,
+        red: *const u16,
+        green: *const u16,
+        blue: *const u16,
+        transp: *const u16,
+    ) -> i32;
     fn wenkernel_vfs_fd_inode(fd: i64, magic: *mut u64, ino: *mut u64) -> i32;
 
     /// 用户态虚拟内存 / 进程桥（C++ 实现，见 arch/x86_64/mm/uspace.cpp）。
@@ -4407,6 +4462,504 @@ fn ioctl_vt_index(fd: u64) -> u32 {
 /// M10.32 起 TCGETS/TCSETS 一族转发 C 层 termios 桥，写入真实改变行规程
 /// （ICANON/ECHO/ISIG/OPOST+ONLCR 被消费，其余位原样存取）；
 /// M24 起按 fd 分派到 tty1..tty6；TIOCGWINSZ 返回当前 VT 的实际网格。
+fn cvt_put_u32(buf: &mut [u8], off: usize, v: u32) {
+    buf[off..off + 4].copy_from_slice(&v.to_ne_bytes());
+}
+
+fn cvt_put_u64(buf: &mut [u8], off: usize, v: u64) {
+    buf[off..off + 8].copy_from_slice(&v.to_ne_bytes());
+}
+
+fn cvt_get_u32(buf: &[u8], off: usize) -> u32 {
+    u32::from_ne_bytes(buf[off..off + 4].try_into().unwrap())
+}
+
+fn cvt_get_u64(buf: &[u8], off: usize) -> u64 {
+    u64::from_ne_bytes(buf[off..off + 8].try_into().unwrap())
+}
+
+/// Console user ABI self-test: VT/KD ioctl on /dev/tty1 and fbdev
+/// ioctl/read on /dev/fb0 through the real syscall dispatcher.
+#[unsafe(no_mangle)]
+pub extern "C" fn wenkernel_console_selftest() -> bool {
+    let _guard = KernelSelftestGuard::enter();
+    let mut ok = true;
+
+    let tty = b"/dev/tty1\0";
+    let tfd = handle_linux(
+        SYS_OPENAT, AT_FDCWD, tty.as_ptr() as u64, O_RDWR, 0, 0, 0,
+    );
+    if tfd < 0 {
+        return false;
+    }
+    let mut openqry = 0i32;
+    let r = handle_linux(
+        SYS_IOCTL, tfd as u64, 0x5600, &mut openqry as *mut i32 as u64, 0, 0, 0,
+    );
+    ok &= r == 0 && openqry >= 1 && openqry <= 6;
+
+    let mut st = [0u16; 3];
+    let r = handle_linux(
+        SYS_IOCTL, tfd as u64, 0x5603, st.as_mut_ptr() as u64, 0, 0, 0,
+    );
+    ok &= r == 0 && st[0] >= 1 && st[0] <= 6 && st[2] == 0x3f;
+
+    let mut mode = [0u8; 8];
+    mode[0] = 1;
+    let r = handle_linux(
+        SYS_IOCTL, tfd as u64, 0x5602, mode.as_ptr() as u64, 0, 0, 0,
+    );
+    ok &= r == 0;
+    let mut mode2 = [0u8; 8];
+    let r = handle_linux(
+        SYS_IOCTL, tfd as u64, 0x5601, mode2.as_mut_ptr() as u64, 0, 0, 0,
+    );
+    ok &= r == 0 && mode2[0] == 1;
+
+    let mut km = 0i32;
+    let r = handle_linux(SYS_IOCTL, tfd as u64, 0x4B3A, 1, 0, 0, 0);
+    ok &= r == 0;
+    let r = handle_linux(
+        SYS_IOCTL, tfd as u64, 0x4B3B, &mut km as *mut i32 as u64, 0, 0, 0,
+    );
+    ok &= r == 0 && km == 1;
+    let r = handle_linux(SYS_IOCTL, tfd as u64, 0x4B3A, 0, 0, 0, 0);
+    ok &= r == 0;
+    let r = handle_linux(
+        SYS_IOCTL, tfd as u64, 0x4B44, &mut km as *mut i32 as u64, 0, 0, 0,
+    );
+    ok &= r == 0 && km == 1;
+    handle_linux(SYS_CLOSE, tfd as u64, 0, 0, 0, 0, 0);
+
+    let fb = b"/dev/fb0\0";
+    let ffd = handle_linux(
+        SYS_OPENAT, AT_FDCWD, fb.as_ptr() as u64, O_RDWR, 0, 0, 0,
+    );
+    if ffd < 0 {
+        ok = false;
+    } else {
+        if unsafe { wenkernel_fb_present() } != 0 {
+            let mut vi = [0u8; 160];
+            let r = handle_linux(
+                SYS_IOCTL, ffd as u64, 0x4600, vi.as_mut_ptr() as u64, 0, 0, 0,
+            );
+            ok &= r == 0 && cvt_get_u32(&vi, 0) > 0 && cvt_get_u32(&vi, 4) > 0;
+            let mut fi = [0u8; 80];
+            let r = handle_linux(
+                SYS_IOCTL, ffd as u64, 0x4602, fi.as_mut_ptr() as u64, 0, 0, 0,
+            );
+            ok &= r == 0 && cvt_get_u32(&fi, 48) > 0;
+            let mut rd = [0u8; 8];
+            let r = handle_linux(
+                SYS_READ, ffd as u64, rd.as_mut_ptr() as u64, 8, 0, 0, 0,
+            );
+            ok &= r == 8;
+            let r = handle_linux(SYS_IOCTL, ffd as u64, 0x4611, 0, 0, 0, 0);
+            ok &= r == 0;
+        }
+        handle_linux(SYS_CLOSE, ffd as u64, 0, 0, 0, 0, 0);
+    }
+    ok
+}
+
+fn sys_console_ioctl(fd_vt: u32, req: u64, arg: u64) -> Option<i64> {
+    const VT_OPENQRY: u64 = 0x5600;
+    const VT_GETMODE: u64 = 0x5601;
+    const VT_SETMODE: u64 = 0x5602;
+    const VT_GETSTATE: u64 = 0x5603;
+    const VT_SENDSIG: u64 = 0x5604;
+    const VT_RELDISP: u64 = 0x5605;
+    const VT_ACTIVATE: u64 = 0x5606;
+    const VT_WAITACTIVE: u64 = 0x5607;
+    const VT_DISALLOCATE: u64 = 0x5608;
+    const VT_RESIZE: u64 = 0x5609;
+    const VT_RESIZEX: u64 = 0x560A;
+    const VT_LOCKSWITCH: u64 = 0x560B;
+    const VT_UNLOCKSWITCH: u64 = 0x560C;
+
+    const KDGETMODE: u64 = 0x4B3B;
+    const KDSETMODE: u64 = 0x4B3A;
+    const KDGKBMODE: u64 = 0x4B44;
+    const KDSKBMODE: u64 = 0x4B45;
+    const KDGKBMETA: u64 = 0x4B62;
+    const KDSKBMETA: u64 = 0x4B63;
+    const KDGKBLED: u64 = 0x4B64;
+    const KDSKBLED: u64 = 0x4B65;
+    const KDGETLED: u64 = 0x4B31;
+    const KDSETLED: u64 = 0x4B32;
+    const KDGKBTYPE: u64 = 0x4B33;
+    const KDMKTONE: u64 = 0x4B30;
+    const KIOCSOUND: u64 = 0x4B2F;
+    const KDENABIO: u64 = 0x4B36;
+    const KDDISABIO: u64 = 0x4B37;
+
+    let vt = if fd_vt < 6 {
+        fd_vt
+    } else {
+        unsafe { wenkernel_vt_active() }
+    };
+    let rc = match req {
+        VT_OPENQRY => {
+            if arg == 0 {
+                return Some(-EFAULT);
+            }
+            let v = unsafe { wenkernel_vt_openqry() } as i32;
+            let b = v.to_ne_bytes();
+            if !unsafe { copy_to_user(arg as *mut u8, b.as_ptr(), b.len()) } {
+                return Some(-EFAULT);
+            }
+            0
+        }
+        VT_GETMODE => {
+            if arg == 0 {
+                return Some(-EFAULT);
+            }
+            let mut m = [0u8; 8];
+            let r = unsafe { wenkernel_vt_get_mode_data(vt, m.as_mut_ptr()) };
+            if r != 0 {
+                return Some(r);
+            }
+            if !unsafe { copy_to_user(arg as *mut u8, m.as_ptr(), m.len()) } {
+                return Some(-EFAULT);
+            }
+            0
+        }
+        VT_SETMODE => {
+            if arg == 0 {
+                return Some(-EFAULT);
+            }
+            let mut m = [0u8; 8];
+            if !unsafe { copy_from_user(m.as_mut_ptr(), arg as *const u8, m.len()) } {
+                return Some(-EFAULT);
+            }
+            unsafe { wenkernel_vt_set_mode_data(vt, m.as_ptr()) }
+        }
+        VT_GETSTATE => {
+            if arg == 0 {
+                return Some(-EFAULT);
+            }
+            let mut active = 0u16;
+            let mut state = 0u16;
+            let mut sig = 0u16;
+            let r = unsafe {
+                wenkernel_vt_get_state(vt, &mut active, &mut state, &mut sig)
+            };
+            if r != 0 {
+                return Some(r);
+            }
+            let mut b = [0u8; 6];
+            b[0..2].copy_from_slice(&active.to_ne_bytes());
+            b[2..4].copy_from_slice(&sig.to_ne_bytes());
+            b[4..6].copy_from_slice(&state.to_ne_bytes());
+            if !unsafe { copy_to_user(arg as *mut u8, b.as_ptr(), b.len()) } {
+                return Some(-EFAULT);
+            }
+            0
+        }
+        VT_SENDSIG => -ENOTTY,
+        VT_RELDISP => unsafe { wenkernel_vt_release_display(vt, arg as i32) },
+        VT_ACTIVATE => {
+            let n = arg as u32;
+            if n < 1 || n > 6 {
+                return Some(-EINVAL);
+            }
+            unsafe { wenkernel_vt_activate(n - 1) }
+        }
+        VT_WAITACTIVE => {
+            let n = arg as u32;
+            if n < 1 || n > 6 {
+                return Some(-EINVAL);
+            }
+            unsafe { wenkernel_vt_wait_active(n - 1) }
+        }
+        VT_DISALLOCATE => {
+            let n = arg as u32;
+            if n < 1 || n > 6 {
+                return Some(-EINVAL);
+            }
+            unsafe { wenkernel_vt_disallocate(n - 1) }
+        }
+        VT_RESIZE | VT_RESIZEX => 0,
+        VT_LOCKSWITCH => unsafe { wenkernel_vt_lock_switch(vt, 1) },
+        VT_UNLOCKSWITCH => unsafe { wenkernel_vt_lock_switch(vt, 0) },
+        KDGETMODE => {
+            if arg == 0 {
+                return Some(-EFAULT);
+            }
+            let v = unsafe { wenkernel_fb_get_graphics(vt) };
+            let b = v.to_ne_bytes();
+            if !unsafe { copy_to_user(arg as *mut u8, b.as_ptr(), b.len()) } {
+                return Some(-EFAULT);
+            }
+            0
+        }
+        KDSETMODE => {
+            let on = if (arg as i32) == 1 { 1 } else { 0 };
+            unsafe { wenkernel_fb_set_graphics(vt, on) as i64 }
+        }
+        KDGKBMODE => {
+            if arg == 0 {
+                return Some(-EFAULT);
+            }
+            let v = unsafe { wenkernel_vt_get_kbd_mode(vt) } as i32;
+            let b = v.to_ne_bytes();
+            if !unsafe { copy_to_user(arg as *mut u8, b.as_ptr(), b.len()) } {
+                return Some(-EFAULT);
+            }
+            0
+        }
+        KDSKBMODE => unsafe { wenkernel_vt_set_kbd_mode(vt, arg as i32) },
+        KDGKBMETA => {
+            if arg == 0 {
+                return Some(-EFAULT);
+            }
+            let v = unsafe { wenkernel_vt_get_kbd_meta(vt) } as i32;
+            let b = v.to_ne_bytes();
+            if !unsafe { copy_to_user(arg as *mut u8, b.as_ptr(), b.len()) } {
+                return Some(-EFAULT);
+            }
+            0
+        }
+        KDSKBMETA => unsafe { wenkernel_vt_set_kbd_meta(vt, arg as i32) },
+        KDGKBLED | KDGETLED => {
+            if arg == 0 {
+                return Some(-EFAULT);
+            }
+            let v = unsafe { wenkernel_vt_get_kbd_led(vt) } as i32;
+            let b = v.to_ne_bytes();
+            if !unsafe { copy_to_user(arg as *mut u8, b.as_ptr(), b.len()) } {
+                return Some(-EFAULT);
+            }
+            0
+        }
+        KDSKBLED | KDSETLED => unsafe { wenkernel_vt_set_kbd_led(vt, arg as i32) },
+        KDGKBTYPE => 2, /* KB_101 */
+        KDENABIO | KDDISABIO | KDMKTONE | KIOCSOUND => 0,
+        _ => {
+            if (req & 0xFF00) == 0x5600 || (req & 0xFF00) == 0x4B00 {
+                -ENOTTY
+            } else {
+                return None;
+            }
+        }
+    };
+    Some(rc)
+}
+
+fn sys_fbdev_ioctl(_fd: u64, req: u64, arg: u64) -> i64 {
+    const FBIOGET_VSCREENINFO: u64 = 0x4600;
+    const FBIOPUT_VSCREENINFO: u64 = 0x4601;
+    const FBIOGET_FSCREENINFO: u64 = 0x4602;
+    const FBIOGETCMAP: u64 = 0x4604;
+    const FBIOPUTCMAP: u64 = 0x4605;
+    const FBIOPAN_DISPLAY: u64 = 0x4606;
+    const FBIOBLANK: u64 = 0x4611;
+    const FBIO_WAITFORVSYNC: u64 = 0x40044620;
+
+    if unsafe { wenkernel_fb_present() } == 0 {
+        return -ENODEV;
+    }
+    let mut phys = 0u64;
+    let mut size = 0u64;
+    let mut width = 0u32;
+    let mut height = 0u32;
+    let mut pitch = 0u32;
+    let mut depth = 0u32;
+    let mut rpos = 0u32;
+    let mut rlen = 0u32;
+    let mut gpos = 0u32;
+    let mut glen = 0u32;
+    let mut bpos = 0u32;
+    let mut blen = 0u32;
+    let gr = unsafe {
+        wenkernel_fb_geometry(
+            &mut phys,
+            &mut size,
+            &mut width,
+            &mut height,
+            &mut pitch,
+            &mut depth,
+            &mut rpos,
+            &mut rlen,
+            &mut gpos,
+            &mut glen,
+            &mut bpos,
+            &mut blen,
+        )
+    };
+    if gr != 0 {
+        return gr as i64;
+    }
+    match req {
+        FBIOGET_VSCREENINFO => {
+            if arg == 0 {
+                return -EFAULT;
+            }
+            let mut b = [0u8; 160];
+            cvt_put_u32(&mut b, 0, width);
+            cvt_put_u32(&mut b, 4, height);
+            cvt_put_u32(&mut b, 8, width);
+            cvt_put_u32(&mut b, 12, height);
+            cvt_put_u32(&mut b, 24, depth);
+            cvt_put_u32(&mut b, 32, rpos);
+            cvt_put_u32(&mut b, 36, rlen);
+            cvt_put_u32(&mut b, 44, gpos);
+            cvt_put_u32(&mut b, 48, glen);
+            cvt_put_u32(&mut b, 56, bpos);
+            cvt_put_u32(&mut b, 60, blen);
+            cvt_put_u32(&mut b, 84, 0); /* FB_ACTIVATE_NOW */
+            if !unsafe { copy_to_user(arg as *mut u8, b.as_ptr(), b.len()) } {
+                return -EFAULT;
+            }
+            0
+        }
+        FBIOGET_FSCREENINFO => {
+            if arg == 0 {
+                return -EFAULT;
+            }
+            let mut b = [0u8; 80];
+            let id = b"wenkernel";
+            b[..id.len()].copy_from_slice(id);
+            cvt_put_u64(&mut b, 16, phys);
+            cvt_put_u32(&mut b, 24, size as u32);
+            cvt_put_u32(&mut b, 28, 0); /* FB_TYPE_PACKED_PIXELS */
+            cvt_put_u32(&mut b, 36, 2); /* FB_VISUAL_TRUECOLOR */
+            cvt_put_u32(&mut b, 48, pitch);
+            if !unsafe { copy_to_user(arg as *mut u8, b.as_ptr(), b.len()) } {
+                return -EFAULT;
+            }
+            0
+        }
+        FBIOPUT_VSCREENINFO => {
+            if arg == 0 {
+                return -EFAULT;
+            }
+            let mut b = [0u8; 160];
+            if !unsafe { copy_from_user(b.as_mut_ptr(), arg as *const u8, b.len()) } {
+                return -EFAULT;
+            }
+            0
+        }
+        FBIOGETCMAP => {
+            if arg == 0 {
+                return -EFAULT;
+            }
+            let mut b = [0u8; 40];
+            if !unsafe { copy_from_user(b.as_mut_ptr(), arg as *const u8, b.len()) } {
+                return -EFAULT;
+            }
+            let start = cvt_get_u32(&b, 0);
+            let len = cvt_get_u32(&b, 4);
+            if len == 0 {
+                return 0;
+            }
+            if start >= 16 || len > 16 - start {
+                return -EINVAL;
+            }
+            let rp = cvt_get_u64(&b, 8);
+            let gp = cvt_get_u64(&b, 16);
+            let bp = cvt_get_u64(&b, 24);
+            let tp = cvt_get_u64(&b, 32);
+            let mut r = [0u16; 16];
+            let mut g = [0u16; 16];
+            let mut bl = [0u16; 16];
+            let mut t = [0u16; 16];
+            let cr = unsafe {
+                wenkernel_fb_cmap_get(
+                    start,
+                    len,
+                    r.as_mut_ptr(),
+                    g.as_mut_ptr(),
+                    bl.as_mut_ptr(),
+                    t.as_mut_ptr(),
+                )
+            };
+            if cr != 0 {
+                return cr as i64;
+            }
+            let n = (len * 2) as usize;
+            if rp != 0 && !unsafe { copy_to_user(rp as *mut u8, r.as_ptr() as *const u8, n) } {
+                return -EFAULT;
+            }
+            if gp != 0 && !unsafe { copy_to_user(gp as *mut u8, g.as_ptr() as *const u8, n) } {
+                return -EFAULT;
+            }
+            if bp != 0 && !unsafe { copy_to_user(bp as *mut u8, bl.as_ptr() as *const u8, n) } {
+                return -EFAULT;
+            }
+            if tp != 0 && !unsafe { copy_to_user(tp as *mut u8, t.as_ptr() as *const u8, n) } {
+                return -EFAULT;
+            }
+            0
+        }
+        FBIOPUTCMAP => {
+            if arg == 0 {
+                return -EFAULT;
+            }
+            let mut b = [0u8; 40];
+            if !unsafe { copy_from_user(b.as_mut_ptr(), arg as *const u8, b.len()) } {
+                return -EFAULT;
+            }
+            let start = cvt_get_u32(&b, 0);
+            let len = cvt_get_u32(&b, 4);
+            if len == 0 {
+                return 0;
+            }
+            if start >= 16 || len > 16 - start {
+                return -EINVAL;
+            }
+            let rp = cvt_get_u64(&b, 8);
+            let gp = cvt_get_u64(&b, 16);
+            let bp = cvt_get_u64(&b, 24);
+            let tp = cvt_get_u64(&b, 32);
+            let mut r = [0u16; 16];
+            let mut g = [0u16; 16];
+            let mut bl = [0u16; 16];
+            let mut t = [0u16; 16];
+            let n = (len * 2) as usize;
+            if rp != 0 && !unsafe { copy_from_user(r.as_mut_ptr() as *mut u8, rp as *const u8, n) } {
+                return -EFAULT;
+            }
+            if gp != 0 && !unsafe { copy_from_user(g.as_mut_ptr() as *mut u8, gp as *const u8, n) } {
+                return -EFAULT;
+            }
+            if bp != 0 && !unsafe { copy_from_user(bl.as_mut_ptr() as *mut u8, bp as *const u8, n) } {
+                return -EFAULT;
+            }
+            if tp != 0 && !unsafe { copy_from_user(t.as_mut_ptr() as *mut u8, tp as *const u8, n) } {
+                return -EFAULT;
+            }
+            let cr = unsafe {
+                wenkernel_fb_cmap_set(
+                    start,
+                    len,
+                    r.as_ptr(),
+                    g.as_ptr(),
+                    bl.as_ptr(),
+                    t.as_ptr(),
+                )
+            };
+            cr as i64
+        }
+        FBIOPAN_DISPLAY => {
+            if arg == 0 {
+                return -EFAULT;
+            }
+            let mut b = [0u8; 160];
+            if !unsafe { copy_from_user(b.as_mut_ptr(), arg as *const u8, b.len()) } {
+                return -EFAULT;
+            }
+            if cvt_get_u32(&b, 16) != 0 || cvt_get_u32(&b, 20) != 0 {
+                return -EINVAL;
+            }
+            0
+        }
+        FBIOBLANK => 0,
+        FBIO_WAITFORVSYNC => 0,
+        _ => -ENOTTY,
+    }
+}
+
 fn sys_ioctl(_fd: u64, req: u64, arg: u64) -> i64 {
     const TCGETS: u64 = 0x5401;
     const TCSETS: u64 = 0x5402;
@@ -4474,6 +5027,15 @@ fn sys_ioctl(_fd: u64, req: u64, arg: u64) -> i64 {
         return unsafe { wenkernel_uffd_ioctl(_fd as i32, req as u32, arg) };
     }
 
+    /* fbdev 'F' requests (type byte 0x46): handled before fdkind checks;
+     * non-/dev/fb0 fds yield -ENOTTY. */
+    if (req >> 8) & 0xFF == 0x46 {
+        if unsafe { wenkernel_vfs_fd_is_fb(_fd as i64) } == 0 {
+            return -ENOTTY;
+        }
+        return sys_fbdev_ioctl(_fd, req, arg);
+    }
+
     /* 只有 console 占位 fd、devfs tty 设备或 pty（已在上方分派）接受 tty
      * ioctl；普通文件 fd 回 -ENOTTY（Linux 语义）。 */
     let fdkind = unsafe { wenkernel_vfs_fd_kind(_fd as i64) };
@@ -4484,6 +5046,13 @@ fn sys_ioctl(_fd: u64, req: u64, arg: u64) -> i64 {
         return -ENOTTY;
     }
     let vt = ioctl_vt_index(_fd);
+    /* VT_*（0x5600）与 KD*（0x4B00）控制台 ioctl；在 arg==0 统一
+     * EFAULT 预检之前处理（KD 部分请求无指针参数）。 */
+    if (req & 0xFF00) == 0x5600 || (req & 0xFF00) == 0x4B00 {
+        if let Some(r) = sys_console_ioctl(vt, req, arg) {
+            return r;
+        }
+    }
     match req {
         TIOCSCTTY => return unsafe { wenkernel_vt_set_controlling(vt) },
         /* M24：真正剥离会话/前台组，不再接受即成功。 */

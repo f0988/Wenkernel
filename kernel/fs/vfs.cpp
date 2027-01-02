@@ -23,6 +23,7 @@
 #include "kernel/sched/signal.h"
 #include "kernel/tty/tty.h"
 #include "kernel/tty/pty.h"
+#include "drivers/fb/fb.h"
 #include "net/socket.h"
 
 /* M10.12：Rust syscall 侧的 epoll 表清槽回调（fd 关闭时调用）。 */
@@ -46,6 +47,7 @@ extern "C" int wenkernel_devfs_evdev_index(unsigned long long ino);
  * -1 = 非 tty 节点），由 Rust devfs 提供。open 成功后据此绑定
  * Task.console_ctx，见 vfs_open 里 fo->inode 赋值之后的绑定块。 */
 extern "C" int wenkernel_devfs_vt_index(unsigned long long ino);
+extern "C" int wenkernel_devfs_fb_index(unsigned long long ino);
 
 /* M11.8：evdev 每打开文件描述独立队列与 EVIOCGRAB 独占（drivers/input/evdev.cpp）。
  * token 由 fileobj_token_of() 生成；读写/轮询在 VFS 层按 token 分派。 */
@@ -7050,6 +7052,37 @@ extern "C" int64_t wenkernel_vfs_fd_path(long fd, char* buf, uint64_t bufsz) {
  * 哪个 VT。fd 0..2（console 占位）与非文件 fd 返回 -1，调用方回退 tty1。 */
 extern "C" int wenkernel_vfs_fd_inode(long fd, uint64_t* out_magic, uint64_t* out_ino) {
     return wenkernel::vfs::vfs_fd_inode((int)fd, out_magic, out_ino);
+}
+
+extern "C" int wenkernel_vfs_fd_is_fb(long fd) {
+    uint64_t magic = 0;
+    uint64_t ino = 0;
+    if (wenkernel_vfs_fd_inode(fd, &magic, &ino) != 0) {
+        return 0;
+    }
+    return magic == 0x00001cd1ULL && wenkernel_devfs_fb_index(ino) == 1 ? 1 : 0;
+}
+
+extern "C" int wenkernel_vfs_fb_mmap_resolve(
+    long fd, unsigned long long offset, unsigned long long size,
+    unsigned long long* out_pa) {
+    if (out_pa == nullptr) {
+        return -WENKERNEL_EINVAL;
+    }
+    if (!wenkernel_vfs_fd_is_fb(fd)) {
+        return 0;
+    }
+    if (!wenkernel::fb::present()) {
+        return -WENKERNEL_ENODEV;
+    }
+    const wenkernel::fb::Info* info = wenkernel::fb::info();
+    if (info == nullptr || (info->phys & 0xFFFULL) != 0 ||
+        (offset & 0xFFFULL) != 0 || offset > info->size ||
+        size > info->size - offset) {
+        return -WENKERNEL_EINVAL;
+    }
+    *out_pa = info->phys + offset;
+    return 1;
 }
 
 /* M10.7：/proc/self/fd 的链接目标（含结尾 0 的长度；fd 未打开 -EBADF）。

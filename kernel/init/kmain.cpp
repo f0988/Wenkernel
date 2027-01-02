@@ -163,6 +163,7 @@ long long wenkernel_user_exit_code(void);
 bool wenkernel_syscall_selftest(void);
 /* M15 第十七批：Linux AIO（206-210/333）自测（实现在 syscall.rs）。 */
 bool wenkernel_aio_selftest(void);
+bool wenkernel_console_selftest(void);
 /* M21：咨询文件锁自测（实现在 kernel/fs/filelock.cpp）。返回 0 = 全通过。 */
 int wenkernel_filelock_selftest(void);
 
@@ -1614,6 +1615,13 @@ extern "C" void kmain(struct boot_params* bp, void* efi_systab) {
         serial_write_str("[devfs] mount -> ");
         serial_write_str(dev_m ? "PASS" : "FAIL");
         serial_write_str("\r\n");
+
+        {
+            const bool con_st = wenkernel_console_selftest();
+            serial_write_str("[console] user ABI self-test -> ");
+            serial_write_str(con_st ? "PASS" : "FAIL");
+            serial_write_str("\r\n");
+        }
 
         serial_puts_line("[procfs] mounting procfs at /proc ...");
         bool proc_m = wenkernel_procfs_register();

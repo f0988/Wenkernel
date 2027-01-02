@@ -73,6 +73,10 @@ void vt_write(unsigned vt, const char* s, unsigned long n);
 void set_active_vt(unsigned vt);
 unsigned active_vt();
 
+/* Linux KD_GRAPHICS/KD_TEXT: per-VT text console pixel output gate. */
+void set_graphics_mode(unsigned vt, bool on);
+bool get_graphics_mode(unsigned vt);
+
 /* 清掉全部 VT 文本缓冲并回到 VT0；发行版模式交给 init 前调用。 */
 void reset_all_vts();
 
@@ -117,6 +121,30 @@ void wenkernel_fb_scroll_pages(int pages);
 void wenkernel_fb_scroll_lines(int lines);
 void wenkernel_fb_scroll_bottom(void);
 unsigned wenkernel_fb_view_offset(void);
+
+/* Console graphics-mode gate (KD_GRAPHICS / KD_TEXT). */
+int wenkernel_fb_set_graphics(unsigned vt, int on);
+int wenkernel_fb_get_graphics(unsigned vt);
+
+/* /dev/fb0 and fbdev ioctl support. */
+int wenkernel_fb_present(void);
+long wenkernel_fb_dev_read(unsigned char* buf, unsigned long long off,
+                           unsigned long long len);
+long wenkernel_fb_dev_write(const unsigned char* buf, unsigned long long off,
+                            unsigned long long len);
+int wenkernel_fb_geometry(unsigned long long* phys, unsigned long long* size,
+                          unsigned* width, unsigned* height, unsigned* pitch,
+                          unsigned* depth, unsigned* rpos, unsigned* rlen,
+                          unsigned* gpos, unsigned* glen, unsigned* bpos,
+                          unsigned* blen);
+int wenkernel_fb_cmap_get(unsigned start, unsigned len, unsigned short* red,
+                          unsigned short* green, unsigned short* blue,
+                          unsigned short* transp);
+int wenkernel_fb_cmap_set(unsigned start, unsigned len,
+                          const unsigned short* red,
+                          const unsigned short* green,
+                          const unsigned short* blue,
+                          const unsigned short* transp);
 
 #ifdef __cplusplus
 }

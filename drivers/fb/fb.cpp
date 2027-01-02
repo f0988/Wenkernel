@@ -80,6 +80,8 @@ struct FbState {
     /* 每个 VT 当前的 SGR 属性（后续写入的字符用它）。 */
     unsigned char cur_attr[kVtCount];
     unsigned active;
+    /* per-VT KD_GRAPHICS gate: stop touching virt while text state updates */
+    bool graphics[kVtCount];
     unsigned char red_pos;
     unsigned char red_size;
     unsigned char green_pos;
@@ -227,7 +229,7 @@ const unsigned short* line_cells(unsigned vt, unsigned k) {
 /* 实时屏正在显示（该 VT 可见且没翻历史）时才画像素。翻历史时屏幕内容
  * 由 redraw_vt 决定，后续输出只更新文本缓冲。 */
 inline bool live_visible(unsigned vt) {
-    return vt == s_fb.active && s_fb.view[vt] == 0;
+    return vt == s_fb.active && s_fb.view[vt] == 0 && !s_fb.graphics[vt];
 }
 
 /* 把实时屏的顶行压进历史环（调用方保证 cols > 0）。 */
@@ -331,6 +333,9 @@ void redraw_vt(unsigned vt) {
     if (!s_fb.present || vt >= kVtCount) {
         return;
     }
+    if (s_fb.graphics[vt]) {
+        return;
+    }
     /* 屏幕顶行对应的绝对行号：实时屏共 hist_count + rows 行，向上翻
      * view 行后顶行是 hist_count - view。 */
     const unsigned base = s_fb.hist_count[vt] - s_fb.view[vt];
@@ -398,7 +403,7 @@ void scroll_up_vt(unsigned vt) {
         }
         return;
     }
-    if (vt == s_fb.active) {
+    if (vt == s_fb.active && !s_fb.graphics[vt]) {
         const unsigned long long shift = (unsigned long long)s_fb.cell_h * s_fb.pitch;
         const unsigned long long total = (unsigned long long)(s_fb.rows - 1) * shift;
         scroll_copy(total, shift);
@@ -996,6 +1001,7 @@ void reset_all_vts() {
         s_fb.esc[vt].has = 0;
         s_fb.esc[vt].val = 0;
         s_fb.esc[vt].priv = 0;
+        s_fb.graphics[vt] = false;
     }
     s_fb.active = 0;
     fill_band(0, (unsigned long long)s_fb.rows * s_fb.cell_h * s_fb.pitch);
@@ -1006,7 +1012,23 @@ void clear() {
         return;
     }
     clear_text_vt(s_fb.active);
-    fill_band(0, (unsigned long long)s_fb.rows * s_fb.cell_h * s_fb.pitch);
+    if (!s_fb.graphics[s_fb.active]) {
+        fill_band(0, (unsigned long long)s_fb.rows * s_fb.cell_h * s_fb.pitch);
+    }
+}
+
+void set_graphics_mode(unsigned vt, bool on) {
+    if (vt >= kVtCount) {
+        return;
+    }
+    s_fb.graphics[vt] = on;
+    if (!on && s_fb.present && vt == s_fb.active) {
+        redraw_vt(vt);
+    }
+}
+
+bool get_graphics_mode(unsigned vt) {
+    return vt < kVtCount ? s_fb.graphics[vt] : false;
 }
 
 void set_colors(unsigned rgb_fg, unsigned rgb_bg) {
@@ -1095,6 +1117,100 @@ int selftest() {
     return 0;
 }
 
+int fbdev_geometry(unsigned long long* phys, unsigned long long* size,
+                   unsigned* width, unsigned* height, unsigned* pitch,
+                   unsigned* depth, unsigned* rpos, unsigned* rlen,
+                   unsigned* gpos, unsigned* glen, unsigned* bpos,
+                   unsigned* blen) {
+    if (!s_fb.present) {
+        return -19;
+    }
+    if (phys == nullptr || size == nullptr || width == nullptr ||
+        height == nullptr || pitch == nullptr || depth == nullptr ||
+        rpos == nullptr || rlen == nullptr || gpos == nullptr ||
+        glen == nullptr || bpos == nullptr || blen == nullptr) {
+        return -22;
+    }
+    *phys = s_fb.phys;
+    *size = s_fb.size;
+    *width = s_fb.width;
+    *height = s_fb.height;
+    *pitch = s_fb.pitch;
+    *depth = s_fb.depth;
+    *rpos = s_fb.red_pos;
+    *rlen = s_fb.red_size;
+    *gpos = s_fb.green_pos;
+    *glen = s_fb.green_size;
+    *bpos = s_fb.blue_pos;
+    *blen = s_fb.blue_size;
+    return 0;
+}
+
+unsigned short fbdev_expand_color(unsigned value, unsigned bits) {
+    if (bits == 0) {
+        return 0;
+    }
+    if (bits >= 16) {
+        return static_cast<unsigned short>(value >> (bits - 16));
+    }
+    const unsigned long long mask = (1ULL << bits) - 1ULL;
+    return static_cast<unsigned short>((static_cast<unsigned long long>(value & mask) * 65535ULL) / mask);
+}
+
+unsigned fbdev_palette_value(unsigned rgb) {
+    const unsigned r = (rgb >> 16) & 0xFF;
+    const unsigned g = (rgb >> 8) & 0xFF;
+    const unsigned b = rgb & 0xFF;
+    return (r << s_fb.red_pos) | (g << s_fb.green_pos) | (b << s_fb.blue_pos);
+}
+
+int fbdev_cmap_get(unsigned start, unsigned len, unsigned short* red,
+                   unsigned short* green, unsigned short* blue,
+                   unsigned short* transp) {
+    if (!s_fb.present) {
+        return -19;
+    }
+    if (len == 0) {
+        return 0;
+    }
+    if (start >= 16 || len > 16 - start) {
+        return -22;
+    }
+    for (unsigned i = 0; i < len; ++i) {
+        const unsigned p = s_fb.pal[start + i];
+        const unsigned r = (p >> s_fb.red_pos) & ((1u << s_fb.red_size) - 1u);
+        const unsigned g = (p >> s_fb.green_pos) & ((1u << s_fb.green_size) - 1u);
+        const unsigned b = (p >> s_fb.blue_pos) & ((1u << s_fb.blue_size) - 1u);
+        if (red != nullptr) red[i] = fbdev_expand_color(r, s_fb.red_size);
+        if (green != nullptr) green[i] = fbdev_expand_color(g, s_fb.green_size);
+        if (blue != nullptr) blue[i] = fbdev_expand_color(b, s_fb.blue_size);
+        if (transp != nullptr) transp[i] = 0;
+    }
+    return 0;
+}
+
+int fbdev_cmap_set(unsigned start, unsigned len, const unsigned short* red,
+                   const unsigned short* green, const unsigned short* blue,
+                   const unsigned short* transp) {
+    (void)transp;
+    if (!s_fb.present) {
+        return -19;
+    }
+    if (len == 0) {
+        return 0;
+    }
+    if (start >= 16 || len > 16 - start) {
+        return -22;
+    }
+    for (unsigned i = 0; i < len; ++i) {
+        const unsigned r = red != nullptr ? (red[i] >> 8) : 0;
+        const unsigned g = green != nullptr ? (green[i] >> 8) : 0;
+        const unsigned b = blue != nullptr ? (blue[i] >> 8) : 0;
+        s_fb.pal[start + i] = fbdev_palette_value((r << 16) | (g << 8) | b);
+    }
+    return 0;
+}
+
 } // namespace fb
 } // namespace wenkernel
 
@@ -1157,4 +1273,94 @@ extern "C" unsigned wenkernel_fb_view_offset(void) {
 
 extern "C" void wenkernel_fb_log_mirror(int on) {
     s_log_mirror = on != 0;
+}
+
+extern "C" int wenkernel_fb_set_graphics(unsigned vt, int on) {
+    if (vt >= wenkernel::fb::kVtCount) {
+        return -22;
+    }
+    wenkernel::fb::set_graphics_mode(vt, on != 0);
+    return 0;
+}
+
+extern "C" int wenkernel_fb_get_graphics(unsigned vt) {
+    return wenkernel::fb::get_graphics_mode(vt) ? 1 : 0;
+}
+
+extern "C" int wenkernel_fb_present(void) {
+    return wenkernel::fb::present() ? 1 : 0;
+}
+
+extern "C" long wenkernel_fb_dev_read(unsigned char* buf,
+                                      unsigned long long off,
+                                      unsigned long long len) {
+    if (!wenkernel::fb::present()) {
+        return -19;
+    }
+    const wenkernel::fb::Info* info = wenkernel::fb::info();
+    const unsigned char* frame = wenkernel::fb::frame();
+    if (info == nullptr || frame == nullptr || buf == nullptr) {
+        return -22;
+    }
+    if (off >= info->size || len == 0) {
+        return 0;
+    }
+    unsigned long long n = len;
+    if (n > info->size - off) {
+        n = info->size - off;
+    }
+    for (unsigned long long i = 0; i < n; ++i) {
+        buf[i] = frame[off + i];
+    }
+    return static_cast<long>(n);
+}
+
+extern "C" long wenkernel_fb_dev_write(const unsigned char* buf,
+                                       unsigned long long off,
+                                       unsigned long long len) {
+    if (!wenkernel::fb::present()) {
+        return -19;
+    }
+    const wenkernel::fb::Info* info = wenkernel::fb::info();
+    unsigned char* frame = wenkernel::fb::frame();
+    if (info == nullptr || frame == nullptr || buf == nullptr) {
+        return -22;
+    }
+    if (off >= info->size || len == 0) {
+        return 0;
+    }
+    unsigned long long n = len;
+    if (n > info->size - off) {
+        n = info->size - off;
+    }
+    for (unsigned long long i = 0; i < n; ++i) {
+        frame[off + i] = buf[i];
+    }
+    return static_cast<long>(n);
+}
+
+extern "C" int wenkernel_fb_geometry(
+    unsigned long long* phys, unsigned long long* size, unsigned* width,
+    unsigned* height, unsigned* pitch, unsigned* depth, unsigned* rpos,
+    unsigned* rlen, unsigned* gpos, unsigned* glen, unsigned* bpos,
+    unsigned* blen) {
+    return wenkernel::fb::fbdev_geometry(phys, size, width, height, pitch,
+                                         depth, rpos, rlen, gpos, glen, bpos,
+                                         blen);
+}
+
+extern "C" int wenkernel_fb_cmap_get(unsigned start, unsigned len,
+                                     unsigned short* red,
+                                     unsigned short* green,
+                                     unsigned short* blue,
+                                     unsigned short* transp) {
+    return wenkernel::fb::fbdev_cmap_get(start, len, red, green, blue, transp);
+}
+
+extern "C" int wenkernel_fb_cmap_set(unsigned start, unsigned len,
+                                     const unsigned short* red,
+                                     const unsigned short* green,
+                                     const unsigned short* blue,
+                                     const unsigned short* transp) {
+    return wenkernel::fb::fbdev_cmap_set(start, len, red, green, blue, transp);
 }
