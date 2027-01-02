@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/vga/vga.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -74,6 +75,7 @@ bool init() {
     return true;
 }
 
+#if WENKERNEL_SELFTEST
 int selftest() {
     if (!g_present) {
         return -1;
@@ -86,6 +88,7 @@ int selftest() {
     __asm__ volatile("" ::: "memory");
     return result;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::vga
 

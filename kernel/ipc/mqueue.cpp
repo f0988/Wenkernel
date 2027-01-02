@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* M15 第六批：POSIX 消息队列实现。 */
 
+#include "config/build.h"
 #include "kernel/ipc/mqueue.h"
 
 #include "kernel/fs/vfs.h"
@@ -448,6 +449,7 @@ int mqueue_notify(int slot, long long notify, long long signo) {
     return -WENKERNEL_EINVAL; /* SIGEV_THREAD 等需要用户态线程 */
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     int slot = -1;
     if (mqueue_open("/wenkernel-mq-selftest", kOCreat | 02 /* O_RDWR */, nullptr, 0,
@@ -538,9 +540,12 @@ bool selftest() {
     mqueue_close(slot);
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::ipc
 
+#if WENKERNEL_SELFTEST
 extern "C" bool wenkernel_mqueue_selftest(void) { return wenkernel::ipc::selftest(); }
+#endif /* WENKERNEL_SELFTEST */
 
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "net/ipv4.h"
 
 #include "config/serial.h"
@@ -468,6 +469,7 @@ void ipv4_receive_frame(unsigned ifindex, const void* frame, unsigned length,
                   total_len - ihl);
 }
 
+#if WENKERNEL_SELFTEST
 void build_selftest_frame(unsigned char* frame, const MacAddress& mac,
                           uint8_t protocol, const IpAddress& src,
                           const IpAddress& dst, uint16_t flags_frag,
@@ -493,6 +495,7 @@ void build_selftest_frame(unsigned char* frame, const MacAddress& mac,
         ip->checksum = static_cast<uint16_t>(ip->checksum ^ 0xFFFFu);
     }
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace
 
@@ -873,6 +876,7 @@ const Ipv4Stats& ipv4_stats() {
     return s_stats;
 }
 
+#if WENKERNEL_SELFTEST
 bool ipv4_selftest() {
     if (!s_initialized) {
         return false;
@@ -938,6 +942,7 @@ bool ipv4_selftest() {
 
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::net
 

@@ -7,6 +7,7 @@
  *  - read 期间打开对象会让 vfs_open 再投一次 FAN_OPEN；用 `g_in_read` 闸门
  *    把「读事件时自我产生的 open」挡掉，避免队列自喂。
  *  - 状态全部在 `g_insts`，用「保存 IF → cli」保护，退出时按原 IF 恢复。 */
+#include "config/build.h"
 #include "kernel/fs/fanotify.h"
 
 #include "kernel/fs/vfs.h"
@@ -384,6 +385,7 @@ void fanotify_notify_ino(uint64_t ino, uint64_t mask, const char* path) {
     }
 }
 
+#if WENKERNEL_SELFTEST
 bool fanotify_selftest() {
     int slot = -1;
     if (fanotify_inst_create(0, WENKERNEL_O_RDONLY, &slot) != 0) {
@@ -434,11 +436,14 @@ bool fanotify_selftest() {
     fanotify_inst_release(slot);
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::vfs
 
+#if WENKERNEL_SELFTEST
 extern "C" bool wenkernel_fanotify_selftest(void) {
     return wenkernel::vfs::fanotify_selftest();
 }
+#endif /* WENKERNEL_SELFTEST */
 
 

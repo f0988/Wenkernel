@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "net/udp6.h"
 
 #include "config/serial.h"
@@ -251,6 +252,7 @@ void udp6_input(const Ipv6Address& src, const Ipv6Address& dst,
     s_stats.received++;
 }
 
+#if WENKERNEL_SELFTEST
 int udp6_selftest() {
     if (!s_initialized) return -1;
     const char* payload = "wenkernel-ipv6-udp";
@@ -287,5 +289,6 @@ int udp6_selftest() {
     udp6_close(client);
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::net

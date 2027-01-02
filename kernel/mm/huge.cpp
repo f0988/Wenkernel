@@ -8,6 +8,7 @@
  *     4 KiB 映射/COW/共享页协商。
  */
 
+#include "config/build.h"
 #include "kernel/mm/huge.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -487,6 +488,7 @@ void huge_stats(HugeStats* out) {
     out->fallbacks = s_fallbacks;
 }
 
+#if WENKERNEL_SELFTEST
 bool huge_selftest() {
     huge_init();
     const uint64_t root = pagetable_create_root();
@@ -652,6 +654,7 @@ bool huge_selftest() {
     serial_puts_line(ok ? "PASS" : "FAIL");
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::mm
 

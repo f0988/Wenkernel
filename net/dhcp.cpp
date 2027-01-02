@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "net/dhcp.h"
 
 #include "config/serial.h"
@@ -374,6 +375,7 @@ bool dhcp_run(unsigned ifindex) {
     return true;
 }
 
+#if WENKERNEL_SELFTEST
 int dhcp_selftest() {
     /* 1) DISCOVER 构造：定长头 + magic + 53 + 55 + 255。 */
     uint8_t msg[kDhcpMaxMessage];
@@ -445,6 +447,7 @@ int dhcp_selftest() {
      * 输出，否则同一行会在串口出现两次。 */
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::net
 

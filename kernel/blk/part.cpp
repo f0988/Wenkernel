@@ -27,6 +27,7 @@
  *   - 分区表变化不触发重扫（无 ioctl BLKRRPART），父设备注销时子分区一并注销。
  */
 
+#include "config/build.h"
 #include "kernel/blk/blkdev.h"
 
 #include "config/serial.h"
@@ -35,11 +36,14 @@
 #include "kernel/lib/klog.h"
 #include "kernel/lib/memory.h"
 
+#if WENKERNEL_SELFTEST
 /* 自测会故意喂入坏 GPT 触发拒绝路径：预期内的 KERR/KINFO 不进正常启动
  * 日志，结果由 part_selftest() 的 PASS/FAIL 汇总行报告。 */
 static bool s_part_selftest_quiet = false;
+#endif
 #undef KERR
 #undef KINFO
+#if WENKERNEL_SELFTEST
 #define KERR(mod, ...)                                                       \
     do {                                                                     \
         if (!s_part_selftest_quiet) {                                        \
@@ -52,6 +56,10 @@ static bool s_part_selftest_quiet = false;
             klog_printf(KLOG_INFO, mod, __VA_ARGS__);                        \
         }                                                                    \
     } while (0)
+#else
+#define KERR(mod, ...) klog_printf(KLOG_ERROR, mod, __VA_ARGS__)
+#define KINFO(mod, ...) klog_printf(KLOG_INFO, mod, __VA_ARGS__)
+#endif
 
 namespace wenkernel::blk {
 namespace {
@@ -566,6 +574,7 @@ unsigned part_scan_all() {
     return found;
 }
 
+#if WENKERNEL_SELFTEST
 bool part_selftest() {
     constexpr unsigned kTestSectors = 2048; /* 1 MiB，够放 MBR+EBR+GPT 表 */
     constexpr unsigned kTestBytes = kTestSectors * kSectorSize;
@@ -793,6 +802,7 @@ bool part_selftest() {
     s_part_selftest_quiet = prev_quiet;
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* M14.1：块设备注销钩子（blkdev.cpp 在清槽位之前调用）。分区随父设备消失，
  * 分区自身的上下文回收到池里。 */

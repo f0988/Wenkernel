@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/drm/drm.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -2557,6 +2558,7 @@ extern "C" void wenkernel_drm_dmabuf_release(int handle) {
 
 /* ---- 自测（每次 boot 全跑，kmain 挂载 devfs 之前调用）---- */
 
+#if WENKERNEL_SELFTEST
 int selftest() {
     Guard guard;
     if (s_backend == BACKEND_NONE) {
@@ -2646,6 +2648,7 @@ int selftest() {
     serial_puts_line("[drm] selftest PASS (dumb->fb->setcrtc->flip->rm->destroy)");
     return 1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace drm
 } // namespace wenkernel

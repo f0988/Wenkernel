@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/sched/signal.h"
 
 #include "arch/x86_64/fpu/fpu.h"
@@ -940,6 +941,7 @@ extern "C" long wenkernel_ptrace_set_regs(long long pid, const unsigned long lon
 }
 
 /* ---- 内核自测 ---- */
+#if WENKERNEL_SELFTEST
 bool signal_selftest(void) {
     /* 1) 处置表池：分配/引用/复制独立性/释放。 */
     Sighand* sh = sighand_alloc();
@@ -1020,10 +1022,13 @@ bool signal_selftest(void) {
     t.sighand = nullptr;
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::sched
 
 /* 供内核 C 侧（kmain）直接调用的别名。 */
+#if WENKERNEL_SELFTEST
 extern "C" bool signal_selftest(void) { return wenkernel::sched::signal_selftest(); }
+#endif /* WENKERNEL_SELFTEST */
 
 

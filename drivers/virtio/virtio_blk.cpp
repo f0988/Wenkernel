@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/virtio/virtio_blk.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -413,6 +414,7 @@ void register_blk_driver() {
     (void)wenkernel::device::driver_register(&kDriver);
 }
 
+#if WENKERNEL_SELFTEST
 int blk_selftest() {
     const VirtioBlk* dev = &g_blk;
     if (!dev->in_use) {
@@ -422,6 +424,7 @@ int blk_selftest() {
      * 比对 → 写回原内容 → 比对），对真机盘开启也安全，不毁 GPT 备份头。 */
     return blk::blk_selftest_rw(static_cast<unsigned>(dev->blk_index));
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::virtio
 

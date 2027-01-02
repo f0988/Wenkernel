@@ -27,6 +27,7 @@
 
 ## config
 
+- `config/build.h` — Build-time feature switch defaults (e.g. `WENKERNEL_SELFTEST` fallback).
 - `config/grub.cfg` — GRUB menu and kernel command line (default `wenkernel_mode=dist`).
 - `config/serial.h` — Serial port configuration constants.
 

@@ -5,6 +5,7 @@
  * 全局锁，不自旋等待（不可能有长临界区）。到期判定由 posix_timer_tick() 在
  * 系统滴答里推进，投递走 wenkernel_signal_kill（与 itimer 的 SIGALRM 同一条路）。 */
 
+#include "config/build.h"
 #include "kernel/time/postimer.h"
 
 #include "kernel/fs/vfs.h"
@@ -350,6 +351,7 @@ namespace {
  * 之前这里只有一个 PASS/FAIL，无法分辨是「一次性到期没解除武装」还是
  * 「间隔重武装失败」——2026-11-21 那次 FAIL 因此无从定位。
  * 返回值：0 = 通过，>0 = 失败步号。 */
+#if WENKERNEL_SELFTEST
 int selftest_arm_and_fire() {
     long long id = 0;
     if (wenkernel_ptimer_create(kClockMonotonic, kSigevNone, 0, &id) != 0 ||
@@ -423,7 +425,9 @@ int selftest_arm_and_fire() {
     }
     return 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 int selftest_interval() { /* 0 = 通过，10.. = 失败步号 */
     long long id = 0;
     if (wenkernel_ptimer_create(kClockMonotonic, kSigevNone, 0, &id) != 0) {
@@ -462,7 +466,9 @@ int selftest_interval() { /* 0 = 通过，10.. = 失败步号 */
     }
     return 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 int selftest_rejects() { /* 0 = 通过，20.. = 失败步号 */
     long long id = 0;
     if (wenkernel_ptimer_create(2 /* CLOCK_PROCESS_CPUTIME_ID */, kSigevNone, 0,
@@ -488,9 +494,11 @@ int selftest_rejects() { /* 0 = 通过，20.. = 失败步号 */
     }
     return 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace
 
+#if WENKERNEL_SELFTEST
 bool posix_timer_selftest() {
     int step = selftest_rejects();
     if (step != 0) {
@@ -509,6 +517,7 @@ bool posix_timer_selftest() {
     }
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::time
 

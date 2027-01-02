@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* M15 第十四批：新 mount API 的上下文与分离挂载记账（实装未验）。 */
+#include "config/build.h"
 #include "kernel/fs/fscontext.h"
 
 #include "kernel/fs/vfs.h"
@@ -309,6 +310,7 @@ int mountfd_probe(const char* path, int clone, int* out_slot) {
     return 0;
 }
 
+#if WENKERNEL_SELFTEST
 bool fscontext_selftest() {
     int slot = -1;
     if (fsctx_create("ext4", 0, &slot) != 0) return false;
@@ -339,6 +341,7 @@ bool fscontext_selftest() {
     if (fsctx_create("btrfs", 0, &dummy) != -WENKERNEL_ENODEV) return false;
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 }  // namespace wenkernel::vfs
 
@@ -362,8 +365,10 @@ extern "C" int wenkernel_vfs_fsctx_created(int slot) {
 }
 
 
+#if WENKERNEL_SELFTEST
 extern "C" bool wenkernel_fscontext_selftest(void) {
     return wenkernel::vfs::fscontext_selftest();
 }
+#endif /* WENKERNEL_SELFTEST */
 
 

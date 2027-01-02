@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
 
+#include "config/build.h"
 #include "kernel/res/wrc_account.h"
 #include "kernel/res/wrc_mod.h"
 
@@ -165,6 +166,7 @@ bool cpu_budget_exceeded(const sched::Task* task) {
     return task != nullptr && task->wrc_cpu_budget_exceeded;
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     const wenkernel_wrc_modops* ops = wrc::modops_current();
     if (ops != nullptr) {
@@ -172,6 +174,7 @@ bool selftest() {
     }
     return false;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::wrc::account
 

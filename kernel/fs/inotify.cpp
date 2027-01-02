@@ -4,6 +4,7 @@
  * 线程/中断安全：所有状态都在 `g_insts` 里，用「保存 IF → cli」保护；
  * 事件投递可能来自 VFS 的任意路径（含中断上下文里的写路径不涉及文件系统，
  * 因此实际只在任务上下文），irq 状态按进入时恢复，不无条件 sti。 */
+#include "config/build.h"
 #include "kernel/fs/inotify.h"
 
 #include "kernel/fs/vfs.h"
@@ -433,6 +434,7 @@ uint32_t event_mask(const unsigned char* ev) {
 }
 
 /* 读一条事件，校验掩码位与（可选）事件名。 */
+#if WENKERNEL_SELFTEST
 bool expect_event(int slot, uint32_t want, const char* want_name) {
     unsigned char ev[128];
     for (int i = 0; i < 128; i++) {
@@ -458,9 +460,11 @@ bool expect_event(int slot, uint32_t want, const char* want_name) {
     }
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 }  // namespace
 
+#if WENKERNEL_SELFTEST
 bool inotify_selftest() {
     int slot = -1;
     int wd = 0;
@@ -504,6 +508,7 @@ bool inotify_selftest() {
     }
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 }  // namespace wenkernel::vfs
 

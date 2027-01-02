@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/fb/fb.h"
 
 #include "arch/x86_64/boot/bootparam.h"
@@ -1040,6 +1041,7 @@ void set_colors(unsigned rgb_fg, unsigned rgb_bg) {
     s_fb.pal[0] = s_fb.bg;
 }
 
+#if WENKERNEL_SELFTEST
 int selftest() {
     if (!s_fb.present) {
         serial_puts_line("[fb] selftest SKIP (no linear framebuffer)");
@@ -1116,6 +1118,7 @@ int selftest() {
     serial_puts_line("[fb] selftest FAIL (pixel readback / SGR attr / scrollback mismatch)");
     return 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 int fbdev_geometry(unsigned long long* phys, unsigned long long* size,
                    unsigned* width, unsigned* height, unsigned* pitch,

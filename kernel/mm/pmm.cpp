@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/mm/pmm.h"
 #include "kernel/mm/memmap.h"
 #include "kernel/res/wrc_account.h"
@@ -397,6 +398,7 @@ unsigned pmm_max_order(void) {
     return MAX_ORDER;
 }
 
+#if WENKERNEL_SELFTEST
 bool pmm_selftest(void) {
     const uint64_t free_before = pmm_free_bytes();
 
@@ -426,6 +428,7 @@ bool pmm_selftest(void) {
     serial_write_str("\r\n");
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::mm
 

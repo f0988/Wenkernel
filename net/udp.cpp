@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "net/udp.h"
 
 #include "config/serial.h"
@@ -81,6 +82,7 @@ UdpSocket* socket_at(int socket) {
     return s_sockets[socket].used ? &s_sockets[socket] : nullptr;
 }
 
+#if WENKERNEL_SELFTEST
 void build_udp_test_frame(unsigned char* frame, const MacAddress& mac,
                           const IpAddress& src, const IpAddress& dst,
                           uint16_t src_port, uint16_t dst_port,
@@ -123,6 +125,7 @@ void build_udp_test_frame(unsigned char* frame, const MacAddress& mac,
     ip->checksum = 0;
     ip->checksum = to_be16(ip_checksum(ip, kIpv4HeaderLen));
 }
+#endif /* WENKERNEL_SELFTEST */
 
 unsigned primary_physical_interface() {
     for (unsigned i = 0; i < kMaxInterfaces; i++) {
@@ -366,6 +369,7 @@ void udp_input(const IpAddress& src, const IpAddress& dst, const void* segment,
     s_stats.received++;
 }
 
+#if WENKERNEL_SELFTEST
 int udp_selftest() {
     if (!s_initialized) {
         return -1;
@@ -478,6 +482,7 @@ int udp_selftest() {
     udp_close(client);
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::net
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/virtio/virtio_input.h"
 
 #include "config/serial.h"
@@ -392,6 +393,7 @@ void input_poll() {
     }
 }
 
+#if WENKERNEL_SELFTEST
 int input_selftest() {
     if (!g_input.in_use) {
         return -1;
@@ -429,6 +431,7 @@ int input_selftest() {
     ok = ok && !translate_event(&st, kEvAbs, 0, 1, &c);
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::virtio
 

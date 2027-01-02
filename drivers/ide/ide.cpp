@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/ide/ide.h"
 
 #include "arch/x86_64/pci/pci.h"
@@ -441,6 +442,7 @@ unsigned device_count() {
     return g_dev_count;
 }
 
+#if WENKERNEL_SELFTEST
 int selftest() {
     if (!g_dev.in_use || g_dev.blk_index < 0) {
         return -1;
@@ -449,6 +451,7 @@ int selftest() {
      * 写回原内容 → 比对），对真机盘开启也安全，不毁 GPT 备份头。 */
     return blk::blk_selftest_rw(static_cast<unsigned>(g_dev.blk_index));
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::ide
 

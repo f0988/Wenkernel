@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/fs/posix_acl.h"
 
 #include "kernel/lib/klog.h"
@@ -524,9 +525,11 @@ void acl_inherit_child(const char* parent_abs, const char* child_abs, bool is_di
 
 namespace {
 
+#if WENKERNEL_SELFTEST
 int acl_selftest_entry(const Acl& acl, uint16_t tag, uint32_t id) {
     return acl_find_entry(acl, tag, id);
 }
+#endif /* WENKERNEL_SELFTEST */
 
 bool acl_read_back(const char* path, Acl* out, uint64_t* out_len = nullptr,
                    uint64_t* out_raw_len = nullptr) {
@@ -542,6 +545,7 @@ bool acl_read_back(const char* path, Acl* out, uint64_t* out_len = nullptr,
 
 } // namespace
 
+#if WENKERNEL_SELFTEST
 int acl_selftest(void) {
     const char* kFile = "/acl-sel.f";
     const char* kDir = "/acl-sel.d";
@@ -912,5 +916,6 @@ out:
     return result;
 #undef ACL_FAIL
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::vfs

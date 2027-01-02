@@ -17,6 +17,7 @@
  * 探测结果（每次启动只解析一次 root=）。
  */
 
+#include "config/build.h"
 #include "kernel/blk/blkid.h"
 
 #include "kernel/blk/blkdev.h"
@@ -589,6 +590,7 @@ struct MemDisk {
 MemDisk s_test_ctx0 = {s_test_disk0};
 MemDisk s_test_ctx1 = {s_test_disk1};
 
+#if WENKERNEL_SELFTEST
 long test_disk_io(void* ctx, uint64_t lba, void* buf, unsigned sectors, bool write) {
     MemDisk* d = static_cast<MemDisk*>(ctx);
     if (d == nullptr || d->data == nullptr || sectors == 0) {
@@ -606,9 +608,11 @@ long test_disk_io(void* ctx, uint64_t lba, void* buf, unsigned sectors, bool wri
     }
     return 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* ext2 身份盘：magic/UUID/卷标齐全。UUID 文本（原始字节序）：
  * 12345678-9abc-def0-1122-334455667788。 */
+#if WENKERNEL_SELFTEST
 void build_ext2_disk() {
     memset(s_test_disk0, 0, sizeof(s_test_disk0));
     unsigned char* sb = s_test_disk0 + 1024;
@@ -628,8 +632,10 @@ void build_ext2_disk() {
         sb[0x78 + i] = static_cast<unsigned char>(kLabel[i]);
     }
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* FAT16 身份盘：扩展 BPB 0x29 + 序列号 0xABCD1234 + 卷标 WNFAT。 */
+#if WENKERNEL_SELFTEST
 void build_fat_disk() {
     memset(s_test_disk1, 0, sizeof(s_test_disk1));
     unsigned char* bs = s_test_disk1;
@@ -649,9 +655,11 @@ void build_fat_disk() {
     bs[510] = 0x55;
     bs[511] = 0xAA;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace
 
+#if WENKERNEL_SELFTEST
 bool blkid_selftest() {
     build_ext2_disk();
     build_fat_disk();
@@ -756,5 +764,6 @@ bool blkid_selftest() {
                             0, nullptr) == -1;
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::blk

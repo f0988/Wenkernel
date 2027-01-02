@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "net/tcp.h"
 
 #include "config/serial.h"
@@ -1343,6 +1344,7 @@ void tcp_poll() {
     }
 }
 
+#if WENKERNEL_SELFTEST
 int tcp_selftest() {
     if (!s_initialized) {
         return -1;
@@ -1459,6 +1461,7 @@ int tcp_selftest() {
 
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::net
 

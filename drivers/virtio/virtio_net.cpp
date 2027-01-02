@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/virtio/virtio_net.h"
 
 #include "config/serial.h"
@@ -580,6 +581,7 @@ unsigned net_device_count() {
     return count;
 }
 
+#if WENKERNEL_SELFTEST
 int net_selftest() {
     VirtioNet* dev = nullptr;
     for (unsigned i = 0; i < kMaxNetDevices; i++) {
@@ -691,6 +693,7 @@ int net_selftest() {
     ok = ok && iface->stats.tx_completed >= completed + 1;
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::virtio
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/mm/dma.h"
 #include "arch/x86_64/mm/pagetable.h"
 #include "kernel/driver/guardian.h"
@@ -150,6 +151,7 @@ void dma_sync_for_device(const DmaBuffer& buffer) {
     sync_barrier();
 }
 
+#if WENKERNEL_SELFTEST
 bool dma_selftest() {
     DmaBuffer buffer{};
     if (!dma_alloc(8192, &buffer)) {
@@ -189,6 +191,7 @@ bool dma_selftest() {
     }
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::mm
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/fs/vfs.h"
 #include "kernel/fs/poll_wq.h"
 #include "kernel/fs/filelock.h"
@@ -4488,6 +4489,7 @@ int vfs_open_by_handle_at(const unsigned char* handle, int handle_len,
 }
 
 /* M15 第十三批自测：对 / 取句柄再按句柄打开，读回句柄字节确认幂等。 */
+#if WENKERNEL_SELFTEST
 bool vfs_handle_selftest() {
     unsigned char h[16];
     int cap = (int)sizeof(h);
@@ -4540,6 +4542,7 @@ bool vfs_handle_selftest() {
     }
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* ---- M15 第十四批：新 mount API 的 fd 面 ----
  * fs_context 与分离挂载句柄都以 fd 形式暴露给用户态；状态本身在

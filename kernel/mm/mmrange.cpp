@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/mm/mmrange.h"
 
 #include "kernel/mm/pmm.h"
@@ -378,6 +379,7 @@ unsigned long long mmrange_overflow_count(void) {
     return s_overflow;
 }
 
+#if WENKERNEL_SELFTEST
 bool mmrange_selftest(void) {
     serial_puts_line("[mmrange] self-test");
     mmrange_init();
@@ -458,6 +460,7 @@ bool mmrange_selftest(void) {
     }
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::mm
 

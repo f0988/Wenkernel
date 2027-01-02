@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/virtio/virtio_9p.h"
 
 #include <stdint.h>
@@ -361,6 +362,7 @@ void register_9p_driver() {
     (void)wenkernel::device::driver_register(&kDriver);
 }
 
+#if WENKERNEL_SELFTEST
 int virtio_9p_selftest() {
     if (!g_9p.in_use) {
         return -1;
@@ -408,6 +410,7 @@ int virtio_9p_selftest() {
     }
     return 1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 extern "C" int wenkernel_virtio_9p_probe(void) {
     if (g_9p.in_use) {

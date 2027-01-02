@@ -15,6 +15,7 @@
  *   - irq/dma 侧自动登记随之退化为不登记，行为与模块未上线前相同。
  */
 
+#include "config/build.h"
 #include "kernel/driver/guardian.h"
 #include "kernel/driver/guardian_mod.h"
 
@@ -232,12 +233,14 @@ void log_summary() {
     serial_puts_line("[guardian] module not loaded; no drivers under guard");
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     if (g_ops != nullptr) {
         return g_ops->selftest();
     }
     return false;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /*
  * 模块 ops 安装入口（kallsyms 导出，模块 init/exit 调用）。

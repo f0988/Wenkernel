@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/mm/pgref.h"
 
 #include "kernel/mm/pmm.h"
@@ -145,6 +146,7 @@ void pgref_debug_set(uint64_t phys, uint32_t count) {
     }
 }
 
+#if WENKERNEL_SELFTEST
 bool pgref_selftest(void) {
     serial_puts_line("[pgref] self-test");
 
@@ -195,6 +197,7 @@ bool pgref_selftest(void) {
     }
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::mm
 

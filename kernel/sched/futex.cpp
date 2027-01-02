@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 extern "C" unsigned long long wenkernel_copy_from_user_asm(void* dst, const void* src, unsigned long long len);
+#include "config/build.h"
 #include "kernel/sched/futex.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -328,6 +329,7 @@ bool ft_spin_until(volatile int* flag, u64 timeout_ticks) {
 
 } // namespace
 
+#if WENKERNEL_SELFTEST
 int futex_selftest() {
     if (g_ft_words == nullptr) {
         u64 pa = wenkernel::mm::pmm_alloc_pages(0);
@@ -421,6 +423,7 @@ int futex_selftest() {
 
     return 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* ---- C 桥（rust/wenkernel-sys/src/syscall.rs 调用） ---- */
 

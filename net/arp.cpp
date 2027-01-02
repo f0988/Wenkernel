@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "net/arp.h"
 
 #include "config/serial.h"
@@ -215,6 +216,7 @@ void arp_receive(unsigned ifindex, const void* packet, unsigned length) {
     s_stats.invalid++;
 }
 
+#if WENKERNEL_SELFTEST
 int arp_selftest() {
     if (!s_initialized) {
         return 0;
@@ -274,6 +276,7 @@ int arp_selftest() {
     ok = ok && result == 0;
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::net
 

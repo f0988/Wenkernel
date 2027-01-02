@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/virtio/virtio_fs.h"
 
 #include <stdint.h>
@@ -294,9 +295,11 @@ extern "C" long long wenkernel_fuse_virtio_request(void* xport, const void* req,
                           static_cast<unsigned>(out_cap));
 }
 
+#if WENKERNEL_SELFTEST
 int fs_selftest() {
     return g_fs.in_use ? 1 : -1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 const char* fs_tag() {
     return g_fs.in_use ? g_fs.tag : "";

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/fw_cfg/fw_cfg.h"
 
 #include "config/serial.h"
@@ -207,6 +208,7 @@ unsigned read_bytes(unsigned selector, void* buffer, unsigned length) {
     return length;
 }
 
+#if WENKERNEL_SELFTEST
 int selftest() {
     if (!g_present) {
         return -1;
@@ -215,6 +217,7 @@ int selftest() {
     const bool sig_ok = sig_matches();
     return sig_ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::fwcfg
 

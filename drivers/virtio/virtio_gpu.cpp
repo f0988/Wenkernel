@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/virtio/virtio_gpu.h"
 
 #include "config/serial.h"
@@ -275,6 +276,7 @@ void register_gpu_driver() {
     (void)wenkernel::device::driver_register(&kDriver);
 }
 
+#if WENKERNEL_SELFTEST
 int gpu_selftest() {
     VirtioGpu* dev = &g_gpu;
     if (!dev->in_use) {
@@ -357,6 +359,7 @@ int gpu_selftest() {
 
     return 1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* ---- M11.2：DRM KMS-lite 后端（drivers/drm/drm.cpp 专用）---- */
 

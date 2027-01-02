@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "net/ipv6.h"
 
 #include "config/serial.h"
@@ -1265,6 +1266,7 @@ int icmpv6_recvfrom(int handle, Ipv6Address* src, int* out_scope,
     return 0;
 }
 
+#if WENKERNEL_SELFTEST
 int ipv6_selftest() {
     if (!s_initialized) return -1;
     bool ok = true;
@@ -1418,5 +1420,6 @@ int ipv6_selftest() {
 
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::net

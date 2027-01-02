@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/virtio/virtio_rng.h"
 
 #include "config/serial.h"
@@ -283,6 +284,7 @@ extern "C" unsigned long long wenkernel_rng_hw_fill(void* buffer, unsigned long 
     return rng_fill_impl(buffer, length);
 }
 
+#if WENKERNEL_SELFTEST
 int rng_selftest() {
     if (!g_rng.in_use) {
         return -1;
@@ -312,6 +314,7 @@ int rng_selftest() {
     }
     return 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::virtio
 

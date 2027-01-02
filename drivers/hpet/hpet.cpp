@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/hpet/hpet.h"
 
 #include "arch/x86_64/acpi/acpi.h"
@@ -113,6 +114,7 @@ unsigned long long frequency_hz() {
     return static_cast<unsigned long long>(kFsPerSecond / g_hpet.clock_period_fs);
 }
 
+#if WENKERNEL_SELFTEST
 int selftest() {
     if (!g_hpet.present) {
         return -1;
@@ -131,6 +133,7 @@ int selftest() {
     /* 观测时间内应前进多个 tick（相对频率至少百 Hz 量级）。 */
     return (second > first) ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::hpet
 

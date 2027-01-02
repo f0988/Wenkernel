@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "arch/x86_64/mm/uspace.h"
 #include "kernel/lib/memory.h"
 
@@ -1677,6 +1678,7 @@ int64_t resolve_exec_image(const char* path, const char* const* argv, int argc,
 }
 
 /* 供 kmain 调用的解析器自测（不需要 rootfs/用户态）。返回 0 表示全部通过。 */
+#if WENKERNEL_SELFTEST
 int shebang_selftest_cases() {
     struct Case {
         const char* text;
@@ -1718,6 +1720,7 @@ int shebang_selftest_cases() {
     }
     return fails;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* M8.6：execve —— 用 path 的 ELF 映像替换当前进程（保持 pid 与 fd 表）。
  * frame10 为当前 syscall 帧：rax,rdi,rsi,rdx,r10,r8,r9,rcx(rip),r11(rflags),rsp。
@@ -2819,9 +2822,11 @@ bool wenkernel_user_entered(void) { return wenkernel::arch::user_entered(); }
 long long wenkernel_user_exit_code(void) { return wenkernel::arch::user_exit_code(); }
 
 /* M10.5：shebang 解析器自测（不依赖 rootfs/用户态）。0 = PASS。 */
+#if WENKERNEL_SELFTEST
 int wenkernel_uspace_shebang_selftest(void) {
     return wenkernel::arch::shebang_selftest_cases() == 0 ? 0 : -1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* Validate every page touched by a syscall user buffer before dereferencing it.
  * This is a preflight check, not fault recovery: page-fault fixups are still needed. */

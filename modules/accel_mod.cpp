@@ -15,6 +15,7 @@
 #include "net/accel_mod.h"
 #include "modules/wenkernel_module.h"
 
+#include "config/build.h"
 #include "kernel/lib/memory.h"
 #include "net/link.h"
 
@@ -246,6 +247,7 @@ void clear_device(Device& dev) {
     dev.ifindex = -1;
 }
 
+#if WENKERNEL_SELFTEST
 struct FakeDriver {
     unsigned packet_count;
     unsigned reset_count;
@@ -299,6 +301,7 @@ void fake_stop(void* ctx, unsigned queue) {
 }
 
 const Ops kFakeOps = {fake_submit, fake_poll, fake_reset, fake_stop};
+#endif /* WENKERNEL_SELFTEST */
 
 struct RxCapture {
     unsigned count;
@@ -684,6 +687,7 @@ unsigned dma_buffers_live(unsigned ifindex) {
     return live;
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     init();
     const int loopback = if_find("lo");
@@ -802,6 +806,7 @@ bool selftest() {
 
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::net::accel
 
@@ -829,7 +834,11 @@ static const wenkernel_accel_modops kAccelModOps = {
     wenkernel::net::accel::dma_buffer_alloc,
     wenkernel::net::accel::dma_buffer_free,
     wenkernel::net::accel::dma_buffers_live,
+#if WENKERNEL_SELFTEST
     wenkernel::net::accel::selftest,
+#else
+    nullptr,
+#endif
 };
 
 static int accel_mod_init(void) {

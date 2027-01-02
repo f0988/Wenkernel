@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/security/landlock.h"
 
 #include "kernel/fs/vfs.h"
@@ -276,6 +277,7 @@ void landlock_task_release(Task* t) {
 }
 
 /* ---- 自测 ---- */
+#if WENKERNEL_SELFTEST
 bool landlock_selftest() {
     bool ok = true;
 
@@ -345,6 +347,7 @@ bool landlock_selftest() {
 
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::security
 

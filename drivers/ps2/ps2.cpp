@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/ps2/ps2.h"
 
 #include "config/serial.h"
@@ -297,6 +298,7 @@ constexpr char kScanShift[128] = {
 };
 
 /* 递增解码键盘字节流并注入 TTY（ISR/任务上下文皆可）。 */
+#if WENKERNEL_SELFTEST
 void kbd_feed(unsigned char byte) {
     if (byte == 0xE0) {
         g_kbd_e0 = true;
@@ -443,6 +445,7 @@ void kbd_feed(unsigned char byte) {
         wenkernel_tty_inject_char(static_cast<char>(c | 0x80));
     }
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* 递增解码鼠标 3 字节包（与 mouse_poll 共用判定规则）。 */
 void mouse_feed(unsigned char byte) {
@@ -756,6 +759,7 @@ const MouseState& mouse_state() {
     return g_mouse;
 }
 
+#if WENKERNEL_SELFTEST
 int selftest() {
     if (!g_ps2.controller_ok) {
         return -1;
@@ -767,6 +771,7 @@ int selftest() {
      * 鼠标，X/Y 位移留待运行期。 */
     return 1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::ps2
 

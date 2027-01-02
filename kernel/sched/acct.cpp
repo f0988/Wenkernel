@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/sched/acct.h"
 
 #include "kernel/fs/vfs.h"
@@ -302,6 +303,7 @@ void acct_task_exit(Task* t, int64_t exit_code) {
     (void)flags; /* leave interrupts disabled for task_exit_code() */
 }
 
+#if WENKERNEL_SELFTEST
 bool acct_selftest() {
     const char* path = "/acct-selftest.log";
     wenkernel::vfs::vfs_unlink(path);
@@ -375,6 +377,7 @@ bool acct_selftest() {
     wenkernel::vfs::vfs_unlink(path);
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::sched
 

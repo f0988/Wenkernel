@@ -21,6 +21,7 @@
  *    任何反向路径，因此不会死锁。
  */
 
+#include "config/build.h"
 #include "kernel/ipc/sysvipc.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -1314,6 +1315,7 @@ extern "C" void wenkernel_ipc_task_exit(unsigned long long pid) {
     }
 }
 
+#if WENKERNEL_SELFTEST
 bool sysvipc_selftest() {
     bool ok = true;
 
@@ -1393,11 +1395,14 @@ bool sysvipc_selftest() {
     }
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::ipc
 
+#if WENKERNEL_SELFTEST
 extern "C" bool wenkernel_ipc_selftest(void) {
     return wenkernel::ipc::sysvipc_selftest();
 }
+#endif /* WENKERNEL_SELFTEST */
 
 

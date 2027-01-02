@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/ahci/ahci.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -602,6 +603,7 @@ unsigned device_count() {
     return count;
 }
 
+#if WENKERNEL_SELFTEST
 int selftest() {
     for (unsigned i = 0; i < 2; i++) {
         const AhciDevice* dev = &g_devs[i];
@@ -614,6 +616,7 @@ int selftest() {
     }
     return -1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::ahci
 

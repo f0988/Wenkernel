@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "net/wifi/wifi.h"
 
 #include "kernel/lib/memory.h"
@@ -438,6 +439,7 @@ struct FakeDev {
     unsigned char tx_data[net::kEthMaxFrame];
 };
 
+#if WENKERNEL_SELFTEST
 int fake_scan_start(void* ctx) {
     FakeDev* f = static_cast<FakeDev*>(ctx);
     if (!f->scan_completes) {
@@ -467,7 +469,9 @@ int fake_scan_start(void* ctx) {
     scan_done(f->dev, kWErrOk);
     return kWErrOk;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 int fake_connect(void* ctx, const ScanResult* target, const char* key) {
     FakeDev* f = static_cast<FakeDev*>(ctx);
     copy_ssid(f->connect_ssid, target->ssid);
@@ -476,12 +480,16 @@ int fake_connect(void* ctx, const ScanResult* target, const char* key) {
     f->connect_polls = 0;
     return kWErrOk;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 int fake_disconnect(void* ctx) {
     static_cast<FakeDev*>(ctx)->disconnect_count++;
     return kWErrOk;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 bool fake_send_frame(void* ctx, const void* frame, unsigned length) {
     FakeDev* f = static_cast<FakeDev*>(ctx);
     if (frame == nullptr || length > sizeof(f->tx_data)) {
@@ -492,7 +500,9 @@ bool fake_send_frame(void* ctx, const void* frame, unsigned length) {
     f->tx_count++;
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 void fake_poll(void* ctx) {
     FakeDev* f = static_cast<FakeDev*>(ctx);
     if (!f->connect_pending) {
@@ -512,7 +522,9 @@ void fake_poll(void* ctx) {
         on_connect_failed(f->dev, f->fail_err);
     }
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 const WifiDevOps kFakeOps = {fake_scan_start, fake_connect, fake_disconnect,
                              fake_send_frame, fake_poll};
 
@@ -533,7 +545,9 @@ void capture_frame(unsigned ifindex, const void* frame, unsigned length,
     capture->length = length;
     memcpy(capture->data, frame, length);
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 void build_test_frame(unsigned char* frame, unsigned len) {
     for (unsigned i = 0; i < len; i++) {
         frame[i] = static_cast<unsigned char>((i * 13 + 5) & 0xFF);
@@ -544,9 +558,11 @@ void build_test_frame(unsigned char* frame, unsigned len) {
     frame[12] = 0x88;
     frame[13] = 0xB5;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     if (!init()) {
         return false;
@@ -675,6 +691,7 @@ bool selftest() {
          net::if_find("wl0") < 0;
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::wifi
 

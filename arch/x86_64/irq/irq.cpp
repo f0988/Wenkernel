@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "arch/x86_64/irq/irq.h"
 #include "arch/x86_64/acpi/acpi.h"
 #include "arch/x86_64/apic/ioapic.h"
@@ -344,6 +345,7 @@ struct TestCtx {
     bool free_refused;
 };
 
+#if WENKERNEL_SELFTEST
 bool test_handler(unsigned gsi, void* ctx) {
     s_test_calls = s_test_calls + 1;
     auto* test = static_cast<TestCtx*>(ctx);
@@ -358,9 +360,11 @@ bool test_handler(unsigned gsi, void* ctx) {
     }
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace
 
+#if WENKERNEL_SELFTEST
 bool irq_selftest() {
     unsigned gsi = 10;
     if (ioapic_available() && ioapic_gsi_count() > 0) {
@@ -398,6 +402,7 @@ bool irq_selftest() {
     serial_write_str(")\r\n");
     return ok && unhandled_ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::arch
 

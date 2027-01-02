@@ -19,6 +19,7 @@
  *   - 不缓存：每次 I/O 都走一遍 VFS，没有 page cache 加速。
  */
 
+#include "config/build.h"
 #include "kernel/blk/blkdev.h"
 
 #include "config/serial.h"
@@ -191,6 +192,7 @@ void loop_on_unregister(unsigned index) {
 }
 
 /** 自测：在 tmpfs 上造一个 128 KiB 镜像文件，挂成 loop 设备并验证读写。 */
+#if WENKERNEL_SELFTEST
 bool loop_selftest() {
     const char* path = "/loop-selftest.img";
     constexpr uint64_t kBytes = 128 * 1024;
@@ -268,6 +270,7 @@ bool loop_selftest() {
     serial_puts_line(ok ? "PASS" : "FAIL");
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::blk
 

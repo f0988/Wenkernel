@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/device/device.h"
 #include "kernel/device/uevent.h"
 #include "arch/x86_64/irq/irq.h"
@@ -367,20 +368,26 @@ namespace {
 int s_test_probe_count = 0;
 int s_test_remove_count = 0;
 
+#if WENKERNEL_SELFTEST
 bool test_match(const Device& device) {
     return device.bus == BusType::Virtual && device.vendor_id == 0xFFFF;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 bool test_probe(Device& device) {
     s_test_probe_count++;
     device.driver_data = &s_test_probe_count;
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 void test_remove(Device& device) {
     s_test_remove_count++;
     device.driver_data = nullptr;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 const Driver kTestDriver = {
     "selftest",
@@ -391,6 +398,7 @@ const Driver kTestDriver = {
 
 } // namespace
 
+#if WENKERNEL_SELFTEST
 bool device_selftest() {
     s_test_probe_count = 0;
     s_test_remove_count = 0;
@@ -418,6 +426,7 @@ bool device_selftest() {
     }
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::device
 

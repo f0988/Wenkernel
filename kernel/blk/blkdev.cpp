@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/blk/blkdev.h"
 
 #include "config/serial.h"
@@ -384,6 +385,7 @@ namespace {
 constexpr unsigned kTestSectors = 8;
 unsigned char s_test_mem[kTestSectors * kSectorSize];
 
+#if WENKERNEL_SELFTEST
 long test_mem_io(void* /*ctx*/, uint64_t lba, void* buf, unsigned sectors, bool write) {
     if (lba + sectors > kTestSectors) {
         return -WENKERNEL_EIO;
@@ -397,11 +399,14 @@ long test_mem_io(void* /*ctx*/, uint64_t lba, void* buf, unsigned sectors, bool 
     }
     return 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 long test_bad_io(void* /*ctx*/, uint64_t /*lba*/, void* /*buf*/, unsigned /*sectors*/,
                  bool /*write*/) {
     return -WENKERNEL_EIO;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* M14.2：FAT 后端自测用的擦写内存盘（3 MiB）。spc=1 格式化得到 FAT16、spc=2
  * 得到 FAT12，Rust 侧每次注册后就地格式化并跑完整语义回归（创建/写入/读回/
@@ -409,6 +414,7 @@ long test_bad_io(void* /*ctx*/, uint64_t /*lba*/, void* /*buf*/, unsigned /*sect
 constexpr unsigned kFatTestSectors = 6144; /* 3 MiB */
 unsigned char s_fat_test_mem[kFatTestSectors * kSectorSize];
 
+#if WENKERNEL_SELFTEST
 long fat_test_io(void* /*ctx*/, uint64_t lba, void* buf, unsigned sectors, bool write) {
     if (lba + sectors > kFatTestSectors) {
         return -WENKERNEL_EIO;
@@ -421,6 +427,7 @@ long fat_test_io(void* /*ctx*/, uint64_t lba, void* buf, unsigned sectors, bool 
     }
     return 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* M14.2：FAT32 自测盘。FAT32 按规范要求簇数 ≥ 65525，512 B 扇区下至少 ~33 MiB；
  * 摆成整块静态数组会把内核 .bss 撑大。这里用 4 KiB 块的稀疏后端：只有真正写过
@@ -452,6 +459,7 @@ int fat32_chunk(uint64_t chunk, bool alloc) {
     return static_cast<int>(idx);
 }
 
+#if WENKERNEL_SELFTEST
 long fat32_test_io(void* /*ctx*/, uint64_t lba, void* buf, unsigned sectors, bool write) {
     if (sectors == 0) {
         return 0;
@@ -490,6 +498,7 @@ long fat32_test_io(void* /*ctx*/, uint64_t lba, void* buf, unsigned sectors, boo
     }
     return 0; /* BlkIoFn 约定：0 = 成功，负值 = 错误 */
 }
+#endif /* WENKERNEL_SELFTEST */
 
 bool bytes_equal(const unsigned char* a, const unsigned char* b, unsigned long len) {
     for (unsigned long i = 0; i < len; i++) {
@@ -502,6 +511,7 @@ bool bytes_equal(const unsigned char* a, const unsigned char* b, unsigned long l
 
 } // namespace
 
+#if WENKERNEL_SELFTEST
 bool blk_selftest() {
     memset(s_test_mem, 0, sizeof(s_test_mem));
 
@@ -555,7 +565,9 @@ bool blk_selftest() {
     ok = ok && blk_at(g) == nullptr && blk_at(b) == nullptr;
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 int blk_selftest_rw(unsigned index) {
     const BlockDevice* dev = device_at(index);
     if (dev == nullptr) {
@@ -597,7 +609,9 @@ int blk_selftest_rw(unsigned index) {
     }
     return 1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 int blk_fault_recover_selftest() {
     bool any = false;
     bool ok = true;
@@ -628,6 +642,7 @@ int blk_fault_recover_selftest() {
     }
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::blk
 
@@ -696,6 +711,7 @@ namespace {
 constexpr uint64_t kImageTestBytes = 1u << 20;
 alignas(4096) unsigned char s_image_test_mem[kImageTestBytes];
 
+#if WENKERNEL_SELFTEST
 long image_test_io(void* /*ctx*/, uint64_t lba, void* buf, unsigned sectors, bool write) {
     if (write) {
         return -WENKERNEL_EROFS;
@@ -711,6 +727,7 @@ long image_test_io(void* /*ctx*/, uint64_t lba, void* buf, unsigned sectors, boo
     memcpy(buf, s_image_test_mem + off, static_cast<unsigned long>(len));
     return 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 } // namespace
 
 extern "C" int wenkernel_blk_testimage_register(const void* data, unsigned long len) {

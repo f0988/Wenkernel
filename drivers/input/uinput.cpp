@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/input/uinput.h"
 
 #include <cstdint>
@@ -502,6 +503,7 @@ unsigned uinput_poll(unsigned long long token, unsigned events) {
     return revents;
 }
 
+#if WENKERNEL_SELFTEST
 int uinput_selftest() {
     /* 固定假 token，避免与真实 fd 冲突（VFS token 是 世代<<32|槽 的低值段）。 */
     const unsigned long long token = 0x5E1F0001ull;
@@ -607,6 +609,7 @@ int uinput_selftest() {
     serial_puts_line("[uinput] self-test PASS (create/inject/read/led/destroy)");
     return 1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::input
 
@@ -643,8 +646,10 @@ extern "C" long long wenkernel_uinput_ioctl(int fd, unsigned int req, unsigned l
     return wenkernel::input::uinput_ioctl(token, req, arg);
 }
 
+#if WENKERNEL_SELFTEST
 extern "C" int wenkernel_uinput_selftest() {
     return wenkernel::input::uinput_selftest();
 }
+#endif /* WENKERNEL_SELFTEST */
 
 
