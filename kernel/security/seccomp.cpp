@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/security/seccomp.h"
 #include "kernel/security/caps.h"
 
@@ -730,6 +731,7 @@ void seccomp_task_release(Task* t) {
 }
 
 /* ---- 自测 ---- */
+#if WENKERNEL_SELFTEST
 bool seccomp_selftest() {
     bool ok = true;
 
@@ -821,6 +823,7 @@ bool seccomp_selftest() {
 
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::security
 

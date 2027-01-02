@@ -15,6 +15,7 @@
 #include "kernel/driver/guardian_mod.h"
 #include "modules/wenkernel_module.h"
 
+#include "config/build.h"
 #include "config/serial.h"
 #include "kernel/lib/memory.h"
 #include "kernel/mm/dma.h"
@@ -148,14 +149,18 @@ void record_fault_locked(DriverSlot& slot, FaultKind kind, long code,
     slot.fault_count++;
 }
 
+#if WENKERNEL_SELFTEST
 /* 自测故障注入期间静默故障日志：注入的 fake-* 是预期用例，正常启动
  * 日志不应出现 "fault=... failed" 之类的假故障。 */
 bool g_log_fault_quiet = false;
+#endif
 
 void log_fault(const char* name, FaultKind kind, long code, const char* detail) {
+#if WENKERNEL_SELFTEST
     if (g_log_fault_quiet) {
         return;
     }
+#endif
     serial_write_str("[guardian] ");
     serial_write_str(name != nullptr ? name : "driver");
     serial_write_str(" fault=");
@@ -801,6 +806,7 @@ void log_summary() {
     }
 }
 
+#if WENKERNEL_SELFTEST
 /* ------------------------------ self-test ------------------------------ */
 
 namespace {
@@ -1088,6 +1094,7 @@ bool selftest() {
     g_log_fault_quiet = prev_quiet;
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::guardian
 
@@ -1122,7 +1129,11 @@ static const wenkernel_guardian_modops kGuardianModOps = {
     wenkernel::guardian::resource_name,
     wenkernel::guardian::fault_name,
     wenkernel::guardian::log_summary,
+#if WENKERNEL_SELFTEST
     wenkernel::guardian::selftest,
+#else
+    nullptr,
+#endif
 };
 
 static int guardian_mod_init(void) {

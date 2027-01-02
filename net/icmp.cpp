@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "net/icmp.h"
 
 #include "config/serial.h"
@@ -110,6 +111,7 @@ struct IcmpHeader {
 } __attribute__((packed));
 
 /* 自测辅助：构造 loopback 以太网帧（IP 头 + ICMP echo request）。 */
+#if WENKERNEL_SELFTEST
 void build_icmp_test_frame(unsigned char* frame, const MacAddress& mac,
                            const IpAddress& src, const IpAddress& dst,
                            uint8_t type, const void* payload,
@@ -146,6 +148,7 @@ void build_icmp_test_frame(unsigned char* frame, const MacAddress& mac,
         segment[3] ^= 0xFF;
     }
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace
 
@@ -311,6 +314,7 @@ void icmp_input(const IpAddress& src, const IpAddress& dst, const void* segment,
     deliver_to_sockets(src, dst, segment, length);
 }
 
+#if WENKERNEL_SELFTEST
 int icmp_selftest() {
     if (!s_initialized) {
         return -1;
@@ -404,6 +408,7 @@ int icmp_selftest() {
     icmp_close(sock);
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::net
 

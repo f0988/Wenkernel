@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/security/bpf.h"
 #include "kernel/security/caps.h"
 
@@ -289,6 +290,7 @@ void bpf_prog_put(BpfProg* p) {
 }
 
 /* ---- 自测 ---- */
+#if WENKERNEL_SELFTEST
 bool bpf_selftest() {
     bool ok = true;
 
@@ -397,6 +399,7 @@ bool bpf_selftest() {
 
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::security
 

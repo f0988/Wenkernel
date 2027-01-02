@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/irq/irqwait.h"
 
 #include <stdint.h>
@@ -86,6 +87,7 @@ unsigned long long irqwait_signals() {
     return __atomic_load_n(&g_signals, __ATOMIC_RELAXED);
 }
 
+#if WENKERNEL_SELFTEST
 bool irqwait_selftest() {
     IrqWait w;
     irqwait_init(&w);
@@ -104,6 +106,7 @@ bool irqwait_selftest() {
     irqwait_signal(&w);
     return irqwait_wait(&w, 1);
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } /* namespace wenkernel::irq */
 

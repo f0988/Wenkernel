@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "arch/x86_64/mm/pagetable.h"
 #include "arch/x86_64/cpu/msr.h"
 #include "kernel/mm/memmap.h"
@@ -666,7 +667,8 @@ bool pagetable_unmap_in(uint64_t root_phys, uint64_t virt) {
         return false;
     }
     if (*e & PTE_SWAPPED) {
-        /* M11.4�d swap y �6 slot��\�	^iu */
+        /* M11.4�d swap y �6 slot��\�	
+^iu */
         wenkernel_swap_release_entry(*e);
         *e = 0;
         __asm__ volatile("invlpg (%0)" ::"r"(virt) : "memory");
@@ -685,6 +687,7 @@ bool pagetable_unmap_in(uint64_t root_phys, uint64_t virt) {
 bool pagetable_unmap(uint64_t virt) {
     return pagetable_unmap_in(0, virt);
 }
+#if WENKERNEL_SELFTEST
 
 bool pagetable_selftest(void) {
     bool ok = true;
@@ -730,6 +733,7 @@ bool pagetable_selftest(void) {
     serial_write_str(ok ? "PASS" : "FAIL");
     serial_write_str("\r\n");
     return ok;
+#endif /* WENKERNEL_SELFTEST */
 }
 
 /* ---- M8.6：每进程页表 ---- */
@@ -810,9 +814,14 @@ bool pagetable_clone_user(uint64_t dst_root, uint64_t src_root) {
                 for (unsigned i4 = 0; i4 < 512; i4++) {
                     uint64_t leaf = spt[i4];
                     if (leaf & PTE_SWAPPED) {
-                        /* M11.46��u�b�H(�9uh��bޅX
-                         * �pc8��b�1%OOM I	������P
-                         * I��:uP� SIGSEGV����>pn	 */
+                        /* M11.46�
+�u�b�H(�9uh��bޅX
+
+                         * �pc8��
+b�1%OOM I	������P
+                         * I��:uP�
+ SIGSEGV
+����>pn	 */
                         const uint64_t vaddr = (static_cast<uint64_t>(i1) << 39) |
                                                (static_cast<uint64_t>(i2) << 30) |
                                                (static_cast<uint64_t>(i3) << 21) |
@@ -999,7 +1008,8 @@ static void free_user_tree(uint64_t root_phys, bool free_tables, bool free_root)
                 for (unsigned i4 = 0; i4 < 512; i4++) {
                     uint64_t leaf = pt[i4];
                     if (leaf & PTE_SWAPPED) {
-                        /* M11.4swap y�	iu��>��6 slot */
+                        /* M11.4swap y�	iu��>
+��6 slot */
                         wenkernel_swap_release_entry(leaf);
                         pt[i4] = 0;
                         continue;

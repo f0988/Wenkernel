@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/fs/iouring.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -395,6 +396,7 @@ void iouring_release(int slot) {
     r.mapped = 0;
 }
 
+#if WENKERNEL_SELFTEST
 bool iouring_selftest() {
     /* 失败分支统一报到 step 编号：启动链里 iouring 自测失败此前完全静默
      * （只打一行 FAIL），定位只能靠猜。 */
@@ -493,9 +495,12 @@ bool iouring_selftest() {
     }
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 }  // namespace wenkernel::vfs
 
+#if WENKERNEL_SELFTEST
 extern "C" bool wenkernel_iouring_selftest(void) { return wenkernel::vfs::iouring_selftest(); }
+#endif /* WENKERNEL_SELFTEST */
 
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/input/evdev.h"
 
 #include "config/serial.h"
@@ -732,6 +733,7 @@ int evdev_fd_index(long fd) {
 
 /* ================= 自测 ================= */
 
+#if WENKERNEL_SELFTEST
 int evdev_selftest() {
     int index = evdev_register("evdev-selftest", "wenkernel/selftest", kBusVirtual, 0x0001, 0x0001,
                                0x0001);
@@ -885,6 +887,7 @@ int evdev_selftest() {
     evdev_unregister(index);
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::input
 
@@ -919,9 +922,11 @@ extern "C" int wenkernel_evdev_fd_index(long fd) {
     return wenkernel::input::evdev_fd_index(fd);
 }
 
+#if WENKERNEL_SELFTEST
 extern "C" int wenkernel_evdev_selftest() {
     return wenkernel::input::evdev_selftest();
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* M11.8：客户端级 C 桥（供 VFS 调用）。 */
 extern "C" int wenkernel_evdev_client_attach(int index, unsigned long long token) {

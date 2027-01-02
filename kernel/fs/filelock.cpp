@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
 
+#include "config/build.h"
 #include "kernel/fs/filelock.h"
 
 #include "kernel/sched/signal.h"
@@ -409,6 +410,7 @@ int filelock_snapshot(unsigned int index, unsigned int* out_family,
  * 全部走核心 API（直接给 sb/ino/属主），不依赖真实挂载与 fd 表：这样自测
  * 可以在任何阶段跑，也不会污染用户的 fd 空间。使用独立的假超级块，避免与
  * 真实文件系统的 (sb, ino) 撞车。失败返回步号，便于串口日志定位。 */
+#if WENKERNEL_SELFTEST
 int filelock_selftest() {
     static wenkernel_vfs_superblock g_test_sb{};
     wenkernel_vfs_superblock* const sb = &g_test_sb;
@@ -546,6 +548,7 @@ int filelock_selftest() {
     if (filelock_count() != 0) return 38;
     return 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::vfs
 
@@ -559,9 +562,11 @@ extern "C" long long wenkernel_filelock_current_tgid(void) {
     return (long long)wenkernel::vfs::filelock_current_tgid();
 }
 
+#if WENKERNEL_SELFTEST
 extern "C" int wenkernel_filelock_selftest(void) {
     return wenkernel::vfs::filelock_selftest();
 }
+#endif /* WENKERNEL_SELFTEST */
 
 extern "C" int wenkernel_filelock_count(void) {
     return wenkernel::vfs::filelock_count();

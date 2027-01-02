@@ -16,6 +16,7 @@
  *     available()==false 的判定下不会走到本路径；保留直传以策安全。
  */
 
+#include "config/build.h"
 #include "net/accel.h"
 #include "net/accel_mod.h"
 
@@ -179,12 +180,14 @@ unsigned dma_buffers_live(unsigned ifindex) {
     return 0;
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     if (g_ops != nullptr) {
         return g_ops->selftest();
     }
     return false;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /*
  * 模块 ops 安装入口（kallsyms 导出，模块 init/exit 调用）。

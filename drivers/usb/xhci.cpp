@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/usb/usb.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -1543,6 +1544,7 @@ int get_string_descriptor(unsigned device, uint8_t index, char* out,
     return static_cast<int>(written);
 }
 
+#if WENKERNEL_SELFTEST
 int selftest() {
     if (!s_ready) {
         return -1;
@@ -1552,6 +1554,7 @@ int selftest() {
     }
     return 1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::usb
 

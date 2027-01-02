@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
 
+#include "config/build.h"
 #include "kernel/res/wrc.h"
 #include "kernel/res/wrc_mod.h"
 
@@ -172,12 +173,14 @@ Status pressure_unsubscribe(SubscriptionId id) {
     return WrcNotInitialized;
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     if (g_ops != nullptr) {
         return g_ops->selftest();
     }
     return false;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /*
  * 模块 ops 安装入口（kallsyms 导出，模块 init/exit 调用）。

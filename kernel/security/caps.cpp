@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/security/caps.h"
 
 #include "kernel/fs/vfs.h"
@@ -220,6 +221,7 @@ int cap_check_setgid(unsigned new_gid) {
 
 /* ---- 自测 ---- */
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     bool ok = true;
     auto expect = [&ok](bool cond, const char* what) {
@@ -329,6 +331,7 @@ bool selftest() {
     klog_printf(KLOG_INFO, CAPS_MOD, "selftest: caps cases %s", ok ? "done" : "FAILED");
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::security
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "net/link.h"
 
 #include "config/serial.h"
@@ -420,6 +421,7 @@ const NetStats& stats(unsigned index) {
     return valid_index(index) ? s_interfaces[index].stats : kEmpty;
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     if (!s_initialized) {
         return false;
@@ -490,6 +492,7 @@ bool selftest() {
     set_rx_handler(saved_handler, saved_ctx);
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::net
 

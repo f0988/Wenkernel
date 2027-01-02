@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* M16.1 KSM 扫描器实现（见 ksm.h 的设计与偏差说明）。 */
 
+#include "config/build.h"
 #include "kernel/mm/ksm.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -285,6 +286,7 @@ void ksm_stats(KsmStats* out) {
     out->saved_bytes = s_saved;
 }
 
+#if WENKERNEL_SELFTEST
 bool ksm_selftest() {
     /* 建一个临时根，映射两页同内容页，直接调扫描器验证合并。 */
     ksm_init();
@@ -340,6 +342,7 @@ bool ksm_selftest() {
     s_scanned = 0;
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::mm
 

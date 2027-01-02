@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/security/sec.h"
 
 #include "kernel/lib/klog.h"
@@ -38,6 +39,7 @@ void sec_task_release(sched::Task* t) {
     landlock_task_release(t);
 }
 
+#if WENKERNEL_SELFTEST
 bool sec_selftest() {
     bool ok = true;
     if (!selftest()) {
@@ -58,6 +60,7 @@ bool sec_selftest() {
     }
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::security
 

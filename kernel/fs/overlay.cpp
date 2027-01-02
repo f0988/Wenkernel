@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
 
+#include "config/build.h"
 #include "kernel/fs/overlay.h"
 
 #include "config/serial.h"
@@ -883,6 +884,7 @@ int expect_resolve(const char* path, int want_err) {
 
 } // namespace
 
+#if WENKERNEL_SELFTEST
 int selftest_result() {
     /* 只用 tmpfs 根上的三个空目录：lower 放一个文件，upper 留空，
      * 挂载点 /ovl_m 也建在 tmpfs 上。没有 tmpfs 根（磁盘根时）直接 SKIP。 */
@@ -981,6 +983,7 @@ int selftest_result() {
 
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::fs::overlay
 
@@ -994,6 +997,8 @@ extern "C" int wenkernel_overlay_mount(const char* lower, const char* upper, con
     return wenkernel::fs::overlay::mount_at(lower, upper, work, target);
 }
 
+#if WENKERNEL_SELFTEST
 extern "C" int wenkernel_overlay_selftest(void) { return wenkernel::fs::overlay::selftest_result(); }
+#endif /* WENKERNEL_SELFTEST */
 
 

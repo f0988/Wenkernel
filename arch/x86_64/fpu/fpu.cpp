@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "arch/x86_64/fpu/fpu.h"
 
 #include "arch/x86_64/cpu/cpu.h"
@@ -289,6 +290,7 @@ void reset_live() {
     irq_restore(flags);
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     if (!g_available) {
         return true; /* 无 FPU 时策略是禁用，自测视为通过（由日志标注 disabled）。 */
@@ -338,7 +340,9 @@ bool selftest() {
     irq_restore(flags);
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 bool context_selftest_start() {
     if (!g_available) {
         return false;
@@ -357,7 +361,9 @@ bool context_selftest_start() {
     }
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 int context_selftest_result() {
     if (!g_available) {
         return 1;
@@ -367,6 +373,7 @@ int context_selftest_result() {
     }
     return __atomic_load_n(&g_ctx_ok, __ATOMIC_SEQ_CST) == 2 ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 unsigned long long errors() { return g_errors; }
 

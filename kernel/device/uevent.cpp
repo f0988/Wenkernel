@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/device/uevent.h"
 
 #include "config/serial.h"
@@ -217,6 +218,7 @@ int uevent_emit_virtual(const char* action, const char* cls, const char* name,
                        interface_name, ifindex);
 }
 
+#if WENKERNEL_SELFTEST
 int uevent_selftest() {
     const int id = net::netlink_socket(2 /* SOCK_DGRAM */,
                                        net::kNetlinkKobjectUevent);
@@ -266,6 +268,7 @@ int uevent_selftest() {
     net::netlink_close(id);
     return ok ? 1 : 0;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::device
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/nvme/nvme.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -1069,6 +1070,7 @@ unsigned device_count() {
     return count;
 }
 
+#if WENKERNEL_SELFTEST
 int selftest() {
     int result = -1;
     NvmeNamespace* first = nullptr;
@@ -1124,5 +1126,6 @@ int selftest() {
     }
     return result;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::nvme

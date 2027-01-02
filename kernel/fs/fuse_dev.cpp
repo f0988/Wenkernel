@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/fs/fuse_dev.h"
 
 #include <stdint.h>
@@ -443,6 +444,7 @@ extern "C" long long wenkernel_fuse_dev_request(void* xport, const void* req,
     return static_cast<long long>(n);
 }
 
+#if WENKERNEL_SELFTEST
 extern "C" int wenkernel_fuse_dev_selftest() {
     /* 无守护进程，不能发真实请求；只验证槽位分配/释放、xport 身份与
      * 槽位复用后的 ABA 防护。 */
@@ -476,4 +478,5 @@ extern "C" int wenkernel_fuse_dev_selftest() {
     serial_puts_line("[fuse] /dev/fuse connection table -> PASS");
     return 1;
 }
+#endif /* WENKERNEL_SELFTEST */
 

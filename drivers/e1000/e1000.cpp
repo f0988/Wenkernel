@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/e1000/e1000.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -611,6 +612,7 @@ unsigned device_count() {
     return count;
 }
 
+#if WENKERNEL_SELFTEST
 int selftest() {
     E1000Device* dev = nullptr;
     for (unsigned i = 0; i < kMaxDevices; i++) {
@@ -653,6 +655,7 @@ int selftest() {
     }
     return 1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::e1000
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/tty/tty.h"
 
 #include "arch/x86_64/boot/bootparam.h"
@@ -940,6 +941,7 @@ bool init(const boot_params* bp) {
     return uart_ok;
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     const unsigned long long flags = irq_save();
     irq_off();
@@ -1118,6 +1120,7 @@ bool selftest() {
     irq_restore(flags);
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 unsigned long long rx_bytes() { return s.bytes_in; }
 unsigned long long tx_bytes() { return s.bytes_out; }

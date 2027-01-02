@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/irq/bh.h"
 
 #include <stdint.h>
@@ -105,6 +106,7 @@ namespace {
 int g_selftest_counter;
 int g_selftest_nested_counter;
 
+#if WENKERNEL_SELFTEST
 void selftest_cb(void* ctx) {
     ++g_selftest_counter;
     if (ctx != nullptr) {
@@ -114,13 +116,17 @@ void selftest_cb(void* ctx) {
         ++g_selftest_nested_counter;
     }
 }
+#endif /* WENKERNEL_SELFTEST */
 
+#if WENKERNEL_SELFTEST
 void selftest_counter_cb(void* ctx) {
     ++*static_cast<int*>(ctx);
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } /* namespace */
 
+#if WENKERNEL_SELFTEST
 bool bh_selftest() {
     g_selftest_counter = 0;
     g_selftest_nested_counter = 0;
@@ -161,6 +167,7 @@ bool bh_selftest() {
     }
     return !bh_pending();
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } /* namespace wenkernel::irq */
 

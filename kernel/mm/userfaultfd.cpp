@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/mm/userfaultfd.h"
 
 #include "arch/x86_64/mm/pagetable.h"
@@ -898,12 +899,15 @@ bool userfaultfd_handle_fault(unsigned long long va, unsigned long long error) {
 
 namespace {
 
+#if WENKERNEL_SELFTEST
 bool uffd_test_mapped(uint64_t root, uint64_t va, uint64_t* out_phys) {
     return wenkernel::arch::pagetable_get_in(root, va, out_phys, nullptr);
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace
 
+#if WENKERNEL_SELFTEST
 bool userfaultfd_selftest(void) {
     userfaultfd_init();
 
@@ -1091,5 +1095,6 @@ bool userfaultfd_selftest(void) {
     userfaultfd_ctx_release(again);
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::mm

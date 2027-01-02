@@ -19,6 +19,7 @@
 #include "kernel/res/wrc_mod.h"
 #include "modules/wenkernel_module.h"
 
+#include "config/build.h"
 #include "arch/x86_64/irq/irq.h"
 #include "config/serial.h"
 #include "kernel/blk/blkdev.h"
@@ -496,6 +497,7 @@ void release_usage_locked(Slot& slot, PressureEvents& events) {
     }
 }
 
+#if WENKERNEL_SELFTEST
 bool check(bool condition, const char* what) {
     if (!condition) {
         serial_write_str("[wrc] selftest fail: ");
@@ -581,6 +583,7 @@ void concurrent_entry(void* arg) {
         (void)release(handles[i]);
     }
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace
 
@@ -1148,6 +1151,7 @@ Status pressure_unsubscribe(SubscriptionId id) {
     return WrcOk;
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     bool ok = true;
     const auto check_result = [&ok](bool condition, const char* what) {
@@ -1701,6 +1705,7 @@ bool selftest() {
 
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::wrc
 
@@ -1713,6 +1718,7 @@ namespace {
 
 bool s_enabled = false;
 
+#if WENKERNEL_SELFTEST
 bool check(bool condition, const char* what) {
     if (!condition) {
         serial_write_str("[wrc] account selftest fail: ");
@@ -1735,6 +1741,7 @@ bool test_transmit(void*, const void*, unsigned) {
 }
 
 const net::LinkOps kTestLinkOps = {test_transmit, nullptr};
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace
 
@@ -1962,6 +1969,7 @@ bool cpu_budget_exceeded(const sched::Task* task) {
     return task != nullptr && task->wrc_cpu_budget_exceeded;
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     bool ok = true;
     const auto check_result = [&ok](bool condition, const char* what) {
@@ -2198,6 +2206,7 @@ bool selftest() {
 
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::wrc::account
 
@@ -2226,7 +2235,11 @@ static const wenkernel_wrc_modops kWrcModOps = {
     wenkernel::wrc::owner_group,
     wenkernel::wrc::pressure_subscribe,
     wenkernel::wrc::pressure_unsubscribe,
+#if WENKERNEL_SELFTEST
     wenkernel::wrc::selftest,
+#else
+    nullptr,
+#endif
     wenkernel::wrc::account::enable,
     wenkernel::wrc::account::enabled,
     wenkernel::wrc::account::memory_alloc,
@@ -2247,7 +2260,11 @@ static const wenkernel_wrc_modops kWrcModOps = {
     wenkernel::wrc::account::set_cpu_budget,
     wenkernel::wrc::account::cpu_usage,
     wenkernel::wrc::account::cpu_budget_exceeded,
+#if WENKERNEL_SELFTEST
     wenkernel::wrc::account::selftest,
+#else
+    nullptr,
+#endif
 };
 
 static int wrc_mod_init(void) {

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/cgroup/cgroup.h"
 
 #include "kernel/fs/pagecache.h"
@@ -905,6 +906,7 @@ long long proc_text_pid(unsigned pid, char* buf, unsigned long len) {
 
 /* ---- 自测 ---- */
 
+#if WENKERNEL_SELFTEST
 bool selftest() {
     if (!s_ready) return false;
     Hierarchy* h = &g_hier[0];
@@ -946,6 +948,7 @@ bool selftest() {
     if (remove_child(h, child) != 0) return false;
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::cgroup
 
@@ -953,9 +956,11 @@ bool selftest() {
 
 extern "C" void wenkernel_cgroup_init() { wenkernel::cgroup::init(); }
 
+#if WENKERNEL_SELFTEST
 extern "C" int wenkernel_cgroup_selftest() {
     return wenkernel::cgroup::selftest() ? 0 : -1;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 extern "C" int wenkernel_cgroup_can_fork() { return wenkernel::cgroup::can_fork(); }
 extern "C" void wenkernel_cgroup_timer_tick() { wenkernel::cgroup::timer_tick(); }

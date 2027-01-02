@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 extern "C" unsigned long long wenkernel_copy_to_user_asm(void* dst, const void* src, unsigned long long len);
 
+#include "config/build.h"
 #include "kernel/sched/task.h"
 
 #include "arch/x86_64/fpu/fpu.h"
@@ -2680,6 +2681,7 @@ extern "C" long wenkernel_kcmp(long long pid1, long long pid2, long long type,
 
 /* Self-test for kcmp: everything is observable from kernel context because the
  * compared objects are the current task's own mm / fd table / sighand. */
+#if WENKERNEL_SELFTEST
 extern "C" bool wenkernel_kcmp_selftest(void) {
     Task* me = current();
     if (me == nullptr) {
@@ -2703,5 +2705,6 @@ extern "C" bool wenkernel_kcmp_selftest(void) {
     }
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 } // namespace wenkernel::sched
 

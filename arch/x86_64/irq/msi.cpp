@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "arch/x86_64/irq/msi.h"
 
 #include <stdint.h>
@@ -165,6 +166,7 @@ int g_selftest_calls;
 unsigned g_selftest_vector;
 unsigned g_selftest_reentrant;
 
+#if WENKERNEL_SELFTEST
 bool selftest_handler(unsigned vector, void* ctx) {
     ++g_selftest_calls;
     g_selftest_vector = vector;
@@ -176,9 +178,11 @@ bool selftest_handler(unsigned vector, void* ctx) {
     }
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } /* namespace */
 
+#if WENKERNEL_SELFTEST
 bool msi_selftest() {
     g_selftest_calls = 0;
     g_selftest_vector = 0;
@@ -217,6 +221,7 @@ bool msi_selftest() {
     }
     return msi_free(static_cast<unsigned>(vec2));
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } /* namespace wenkernel::arch */
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/mm/rmap.h"
 
 #include "kernel/mm/pmm.h"
@@ -220,6 +221,7 @@ unsigned long long rmap_overflow_count(void) {
     return s_overflow;
 }
 
+#if WENKERNEL_SELFTEST
 bool rmap_selftest(void) {
     serial_puts_line("[rmap] self-test");
     rmap_init();
@@ -285,6 +287,7 @@ bool rmap_selftest(void) {
     }
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::mm
 

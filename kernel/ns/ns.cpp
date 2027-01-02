@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/ns/ns.h"
 
 #include "kernel/lib/memory.h"
@@ -748,6 +749,7 @@ int lookup_link(const char* path, u64* out_id) {
 
 /* 启动期自测：只覆盖不依赖用户态的路径（恒等 PID 映射、默认挂载表、
  * UTS 写时复制、setns 回填、未知标志位拒绝）。返回 false 表示 FAIL。 */
+#if WENKERNEL_SELFTEST
 bool selftest() {
     if (!s_ready) init();
     if (!s_ready) return false;
@@ -817,6 +819,7 @@ bool selftest() {
     if (!map_ok) return false;
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 /* ---------- M28：USER 命名空间 id 映射 ---------- */
 
@@ -1028,7 +1031,9 @@ u32 user_id_to_inside(int kind, u32 id) {
 /* ---- Rust/C 桥 ---- */
 extern "C" void wenkernel_ns_init() { wenkernel::ns::init(); }
 
+#if WENKERNEL_SELFTEST
 extern "C" int wenkernel_ns_selftest() { return wenkernel::ns::selftest() ? 0 : -1; }
+#endif /* WENKERNEL_SELFTEST */
 
 extern "C" long long wenkernel_ns_unshare(unsigned long long flags) {
     return static_cast<long long>(wenkernel::ns::unshare_flags(flags));

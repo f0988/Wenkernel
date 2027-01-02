@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/fs/pagecache.h"
 
 #include "kernel/lib/memory.h"
@@ -1392,6 +1393,7 @@ void start_flush_thread(void) {
     serial_puts_line("[pcache] kflushd started");
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest(void) {
     serial_puts_line("[pcache] self-test");
 
@@ -1707,6 +1709,7 @@ bool selftest(void) {
     }
     return ok;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::pcache
 

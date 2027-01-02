@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "drivers/rtc/rtc.h"
 #include "kernel/lib/io.h"
 
@@ -224,6 +225,7 @@ int rtc_init(void) {
     return 1;
 }
 
+#if WENKERNEL_SELFTEST
 int rtc_selftest(void) {
     if (!g_rtc_present) {
         return 0;
@@ -235,3 +237,4 @@ int rtc_selftest(void) {
     /* 自测时刻不会早于启动时刻，也不会离谱地远（允许 1 天裕量）。 */
     return now >= g_boot_epoch && (now - g_boot_epoch) < 86400;
 }
+#endif /* WENKERNEL_SELFTEST */

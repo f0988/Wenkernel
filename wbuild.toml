@@ -192,23 +192,27 @@ outputs = ["target/x86_64-unknown-none/release/libwenkernel_sys.a"]
 # objcopy 用 workdir="out" 在输入文件所在目录执行，保证符号名为
 # _binary_<name>_start 而不是 _binary_out_<name>_start。
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# 内核模块（ELF64 ET_REL）+ objcopy 嵌入内核
+#
+# 使用 kind="object" 直接编译，profile.defines（如 WENKERNEL_SELFTEST）可按
+# profile 自动注入；输出固定为 out/<name>.ko 供后续 blob objcopy 使用。
+# 注意：WENKERNEL_NO_ACCEL 环境变量不再由构建系统读取；如需禁用网络加速器
+# 数据面，请在对应 profile defines 中显式添加 -DWENKERNEL_NO_NET_ACCEL。
+# objcopy 以 workdir="out" 在产物目录执行，保证符号名为
+# _binary_<name>_start 而不是 _binary_out_<name>_start。
+# ---------------------------------------------------------------------------
 [target.hello_ko]
-kind = "custom"
-program = "bash"
-args = ["tools/wbuild/module.sh", "hello", "modules/hello.c"]
-inputs = [
-    "tools/wbuild/module.sh",
-    "modules",
-    "include",
-    # 模块会 include kernel/ net/ config/ arch/ 下的头（guardian.h、
-    # guardian_mod.h、wrc.h 等）。这些头改了必须重编 .ko，否则核心与
-    # 模块看到的结构体布局不一致（ops 表错位 = 跳到野指针）。
-    "kernel",
-    "net",
-    "config",
-    "arch",
+kind = "object"
+sources = ["modules/hello.c"]
+include = [".", "include", "kernel", "net", "config", "arch"]
+cflags = [
+    "-O2",
+    "-ffreestanding", "-fno-stack-protector", "-fno-builtin", "-fno-omit-frame-pointer",
+    "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fcf-protection=none",
+    "-mno-red-zone", "-mgeneral-regs-only", "-mcmodel=large", "-fno-pic", "-fno-pie",
 ]
-outputs = ["out/hello.ko"]
+output = "hello.ko"
 
 [target.hello_blob]
 kind = "custom"
@@ -220,22 +224,18 @@ outputs = ["out/hello_ko.o"]
 links = ["hello_ko"]
 
 [target.guardian_ko]
-kind = "custom"
-program = "bash"
-args = ["tools/wbuild/module.sh", "guardian", "modules/guardian_mod.cpp"]
-inputs = [
-    "tools/wbuild/module.sh",
-    "modules",
-    "include",
-    # 模块会 include kernel/ net/ config/ arch/ 下的头（guardian.h、
-    # guardian_mod.h、wrc.h 等）。这些头改了必须重编 .ko，否则核心与
-    # 模块看到的结构体布局不一致（ops 表错位 = 跳到野指针）。
-    "kernel",
-    "net",
-    "config",
-    "arch",
+kind = "object"
+sources = ["modules/guardian_mod.cpp"]
+include = [".", "include", "kernel", "net", "config", "arch"]
+cxx_std = "23"
+cxxflags = [
+    "-O2",
+    "-ffreestanding", "-fno-stack-protector", "-fno-builtin", "-fno-omit-frame-pointer",
+    "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fcf-protection=none",
+    "-mno-red-zone", "-mgeneral-regs-only", "-mcmodel=large", "-fno-pic", "-fno-pie",
+    "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
 ]
-outputs = ["out/guardian.ko"]
+output = "guardian.ko"
 
 [target.guardian_blob]
 kind = "custom"
@@ -247,22 +247,18 @@ outputs = ["out/guardian_ko.o"]
 links = ["guardian_ko"]
 
 [target.accel_ko]
-kind = "custom"
-program = "bash"
-args = ["tools/wbuild/module.sh", "accel", "modules/accel_mod.cpp"]
-inputs = [
-    "tools/wbuild/module.sh",
-    "modules",
-    "include",
-    # 模块会 include kernel/ net/ config/ arch/ 下的头（guardian.h、
-    # guardian_mod.h、wrc.h 等）。这些头改了必须重编 .ko，否则核心与
-    # 模块看到的结构体布局不一致（ops 表错位 = 跳到野指针）。
-    "kernel",
-    "net",
-    "config",
-    "arch",
+kind = "object"
+sources = ["modules/accel_mod.cpp"]
+include = [".", "include", "kernel", "net", "config", "arch"]
+cxx_std = "23"
+cxxflags = [
+    "-O2",
+    "-ffreestanding", "-fno-stack-protector", "-fno-builtin", "-fno-omit-frame-pointer",
+    "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fcf-protection=none",
+    "-mno-red-zone", "-mgeneral-regs-only", "-mcmodel=large", "-fno-pic", "-fno-pie",
+    "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
 ]
-outputs = ["out/accel.ko"]
+output = "accel.ko"
 
 [target.accel_blob]
 kind = "custom"
@@ -274,22 +270,18 @@ outputs = ["out/accel_ko.o"]
 links = ["accel_ko"]
 
 [target.wrc_ko]
-kind = "custom"
-program = "bash"
-args = ["tools/wbuild/module.sh", "wrc", "modules/wrc_mod.cpp"]
-inputs = [
-    "tools/wbuild/module.sh",
-    "modules",
-    "include",
-    # 模块会 include kernel/ net/ config/ arch/ 下的头（guardian.h、
-    # guardian_mod.h、wrc.h 等）。这些头改了必须重编 .ko，否则核心与
-    # 模块看到的结构体布局不一致（ops 表错位 = 跳到野指针）。
-    "kernel",
-    "net",
-    "config",
-    "arch",
+kind = "object"
+sources = ["modules/wrc_mod.cpp"]
+include = [".", "include", "kernel", "net", "config", "arch"]
+cxx_std = "23"
+cxxflags = [
+    "-O2",
+    "-ffreestanding", "-fno-stack-protector", "-fno-builtin", "-fno-omit-frame-pointer",
+    "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fcf-protection=none",
+    "-mno-red-zone", "-mgeneral-regs-only", "-mcmodel=large", "-fno-pic", "-fno-pie",
+    "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
 ]
-outputs = ["out/wrc.ko"]
+output = "wrc.ko"
 
 [target.wrc_blob]
 kind = "custom"

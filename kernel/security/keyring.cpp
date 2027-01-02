@@ -4,6 +4,7 @@
  * 线程/中断安全：全部状态在 `g_keys`/`g_owners` 里，用「保存 IF → cli」
  * 保护（与 inotify/ipc 同一套做法）；进入时 IF 为 0 就不在退出时抢开中断。
  */
+#include "config/build.h"
 #include "kernel/security/keyring.h"
 
 #include "kernel/fs/vfs.h"
@@ -529,6 +530,7 @@ int put_cstr(char* out, unsigned long long cap, int pos, const char* s, unsigned
 
 } // namespace
 
+#if WENKERNEL_SELFTEST
 bool keyring_selftest() {
     IrqGuard guard;
     long long err = 0;
@@ -616,6 +618,7 @@ bool keyring_selftest() {
     find_key(serial)->used = false;
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::security
 
@@ -1044,9 +1047,11 @@ void wenkernel_keyring_task_exit(long long tgid) {
     }
 }
 
+#if WENKERNEL_SELFTEST
 bool wenkernel_keyring_selftest(void) {
     return wenkernel::security::keyring_selftest();
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // extern "C"
 

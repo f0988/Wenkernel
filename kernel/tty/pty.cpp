@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config/build.h"
 #include "kernel/tty/pty.h"
 
 #include "config/serial.h"
@@ -805,6 +806,7 @@ bool fail_at(const char* step) {
     return false;
 }
 
+#if WENKERNEL_SELFTEST
 bool selftest_impl() {
     init_impl();
     const long idx = alloc_impl();
@@ -925,12 +927,15 @@ bool selftest_impl() {
     }
     return true;
 }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace detail
 
 void init() { detail::init_impl(); }
 
+#if WENKERNEL_SELFTEST
 bool selftest() { return detail::selftest_impl(); }
+#endif /* WENKERNEL_SELFTEST */
 
 } // namespace wenkernel::pty
 
