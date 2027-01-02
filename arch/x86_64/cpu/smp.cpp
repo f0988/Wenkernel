@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "arch/x86_64/acpi/acpi.h"
+#include "arch/x86_64/cpu/cpuid.h"
 #include "arch/x86_64/apic/lapic.h"
 #include "arch/x86_64/cpu/cpu.h"
 #include "arch/x86_64/cpu/gdt.h"
@@ -198,4 +199,51 @@ bool smp_init() {
 }
 
 } // namespace wenkernel::arch
+
+extern "C" uint32_t wenkernel_cpu_count(void) {
+    return (uint32_t)wenkernel::arch::g_cpu_online_count;
+}
+
+extern "C" void wenkernel_cpuinfo_ids(uint32_t* vendor0, uint32_t* vendor1, uint32_t* vendor2,
+                                      uint32_t* family, uint32_t* model, uint32_t* stepping) {
+    using wenkernel::arch::cpuid;
+    const auto v = cpuid(0);
+    if (vendor0) *vendor0 = v.ebx;
+    if (vendor1) *vendor1 = v.edx;
+    if (vendor2) *vendor2 = v.ecx;
+    const auto f = cpuid(1);
+    const uint32_t a = f.eax;
+    const uint32_t base_family = (a >> 8) & 0xF;
+    const uint32_t ext_family = (a >> 20) & 0xFF;
+    const uint32_t base_model = (a >> 4) & 0xF;
+    const uint32_t ext_model = (a >> 16) & 0xF;
+    if (family) *family = base_family + ((base_family == 0xF) ? ext_family : 0);
+    if (model) *model = (base_family == 0x6 || base_family == 0xF) ? ((ext_model << 4) | base_model) : base_model;
+    if (stepping) *stepping = a & 0xF;
+}
+
+extern "C" uint32_t wenkernel_cpuinfo_brand(char* buf, uint32_t bufsz) {
+    if (!buf || bufsz == 0) return 0;
+    using wenkernel::arch::cpuid;
+    const auto ext = cpuid(0x80000000u);
+    if (ext.eax < 0x80000004u) {
+        buf[0] = 0;
+        return 0;
+    }
+    uint32_t n = 0;
+    for (uint32_t leaf = 0x80000002u; leaf <= 0x80000004u; ++leaf) {
+        const auto r = cpuid(leaf);
+        const uint32_t v[4] = {r.eax, r.ebx, r.ecx, r.edx};
+        for (int i = 0; i < 4 && n + 4 < bufsz; ++i) {
+            for (int b = 0; b < 4 && n + 1 < bufsz; ++b) {
+                const char c = (char)((v[i] >> (b * 8)) & 0xFF);
+                if (c == 0) { buf[n] = 0; return n; }
+                buf[n++] = c;
+            }
+        }
+    }
+    while (n > 0 && (buf[n - 1] == 0 || buf[n - 1] == ' ')) --n;
+    buf[n] = 0;
+    return n;
+}
 

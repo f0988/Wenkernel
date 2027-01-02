@@ -24,6 +24,7 @@ void serial_write_str(const char* s);
 void serial_puts_line(const char* s);
 void serial_write_hex(unsigned long long value);
 void serial_write_dec(unsigned long long value);
+void wenkernel_time_account_tick(int is_user, int is_idle);
 /* M36 诊断（rust/wenkernel-sys/src/syscall.rs）：用户 syscall trace 开关与快照打印。 */
 unsigned long long wenkernel_usys_trace_active(void);
 void wenkernel_usys_diag_print(unsigned long long cs, unsigned long long rip,
@@ -305,9 +306,13 @@ extern "C" void interrupt_dispatch(InterruptFrame* f) {
         /* M11.1：SMP——全局时间（滴答计数、futex 超时、itimer）只由 CPU0
          * 推进；每颗 CPU 的 LAPIC 定时器都驱动本 CPU 的 sched_tick。 */
         const bool bsp = (wenkernel::arch::cpu_index() == 0);
+        const bool from_user = (f->cs & 3) == 3;
+        const bool from_idle =
+            wenkernel::arch::this_cpu()->current == wenkernel::arch::this_cpu()->idle;
         if (bsp) {
             wenkernel::time::timer_on_tick();
             diag_tick_watchdog(f);
+            wenkernel_time_account_tick(from_user ? 1 : 0, from_idle ? 1 : 0);
         }
         wenkernel::arch::lapic_eoi();
         wenkernel::sched::sched_tick();

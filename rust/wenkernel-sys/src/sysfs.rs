@@ -48,6 +48,19 @@ const DEVICES_VIRTUAL_TTY_DIR_INO: u64 = 0x29;
 const DEVICES_VIRTUAL_BLOCK_DIR_INO: u64 = 0x2A;
 const DEVICES_VIRTUAL_NET_DIR_INO: u64 = 0x2B;
 const DEVICES_VIRTUAL_INPUT_DIR_INO: u64 = 0x2C;
+/* fastfetch/Linux 兼容：/sys/devices/system/cpu。 */
+const DEVICES_SYSTEM_DIR_INO: u64 = 0x2D;
+const DEVICES_SYSTEM_CPU_DIR_INO: u64 = 0x2E;
+const CPU_ONLINE_INO: u64 = 0x2F;
+const CPU_PRESENT_INO: u64 = 0x30;
+const CPU_POSSIBLE_INO: u64 = 0x31;
+const CPU_KERNEL_MAX_INO: u64 = 0x32;
+const CPU_ENTRY_BASE: u64 = 0x7000;
+const CPU_ENTRY_STRIDE: u64 = 0x10;
+const CPU_ATTR_ONLINE: u64 = 1;
+const CPU_TOPOLOGY_DIR: u64 = 2;
+const CPU_TOPO_CORE_ID: u64 = 3;
+const CPU_TOPO_PKG_ID: u64 = 4;
 /* M36：/sys/class/<class>/<name> 的符号链接 inode。Linux 的 class 条目是指向
  * /sys/devices/... 的符号链接；udev 的 sd_device 只接受 /sys/devices/ 下的
  * syspath，因此必须让 class 路径能解析到真实设备目录。 */
@@ -101,6 +114,44 @@ const MAX_EVDEV: u64 = 8;
 /* 与 kernel/blk/blkdev.h 的 kMaxBlockDevices 一致（M14.1 起 32）。 */
 const MAX_BLOCK_DEVICES: usize = 32;
 
+fn cpu_count() -> usize {
+    let n = unsafe { wenkernel_cpu_count() as usize };
+    if n == 0 { 1 } else { n }
+}
+fn cpu_online_text() -> String {
+    let n = cpu_count();
+    if n <= 1 { "0
+".into() } else { format!("0-{}
+", n - 1) }
+}
+fn cpu_present_text() -> String { cpu_online_text() }
+fn cpu_possible_text() -> String { cpu_online_text() }
+fn cpu_kernel_max_text() -> String { "255
+".into() }
+fn cpu_dir_name(index: usize) -> String { format!("cpu{}", index) }
+fn parse_cpu_dir(name: &[u8]) -> Option<usize> {
+    if !name.starts_with(b"cpu") || name.len() <= 3 { return None; }
+    let mut v: usize = 0;
+    let mut saw = false;
+    for &b in &name[3..] {
+        if b < b'0' || b > b'9' { return None; }
+        saw = true;
+        v = v.saturating_mul(10).saturating_add((b - b'0') as usize);
+    }
+    if !saw { return None; }
+    if v < cpu_count() { Some(v) } else { None }
+}
+fn cpu_entry_ino(index: usize) -> u64 { CPU_ENTRY_BASE + (index as u64) * CPU_ENTRY_STRIDE }
+fn cpu_attr_ino(index: usize, attr: u64) -> u64 { cpu_entry_ino(index) + attr }
+fn cpu_entry_index(ino: u64) -> Option<usize> {
+    if ino < CPU_ENTRY_BASE { return None; }
+    let rel = ino - CPU_ENTRY_BASE;
+    let idx = (rel / CPU_ENTRY_STRIDE) as usize;
+    let off = rel % CPU_ENTRY_STRIDE;
+    if off > CPU_TOPO_PKG_ID { return None; }
+    if idx < cpu_count() { Some(idx) } else { None }
+}
+
 /* 静态 TTY 表：(名字, major, minor)。devfs 的 ttyS0/tty 是固定节点，
  * 这里用同一组编号；未来 tty 驱动动态注册时改为按 tty 核心枚举。 */
 const TTYS: &[(&[u8], u32, u32)] = &[
@@ -132,6 +183,10 @@ unsafe extern "C" {
     fn wenkernel_huge_policy() -> i32;
     fn wenkernel_huge_policy_set(policy: i32) -> i32;
     fn wenkernel_huge_policy_name() -> *const u8;
+
+    fn wenkernel_cpu_count() -> u32;
+    fn wenkernel_cpuinfo_ids(out_vendor: *mut u32, out_family: *mut u32, out_model: *mut u32, out_stepping: *mut u32);
+
 
     /// M36：/sys/.../uevent 写入触发的 kobject uevent 广播（kernel/device/uevent.cpp）。
     fn wenkernel_device_uevent_emit(
@@ -704,15 +759,28 @@ fn attr_name(kind: EntryKind, attr: u64) -> Option<&'static [u8]> {
 
 /// 生成属性文件内容（实时读取注册表）。不存在返回 None。
 unsafe fn file_content(ino: u64) -> Option<Vec<u8>> {
-    // M17：/sys/kernel/mm/transparent_hugepage/<attr> —— 每次读实时生成。
+    // M17：/sys/kernel/mm/transparent_hugepage/<attr>
     if ino == THP_ATTR_ENABLED {
         return Some(thp_enabled_content());
     }
     if ino == THP_ATTR_DEFRAG {
-        /* 只暴露 madvise：本内核没有独立的后台 defrag 策略。 */
         let mut v = Vec::new();
         v.extend_from_slice(b"madvise\n");
         return Some(v);
+    }
+    // fastfetch/Linux 兼容：CPU sysfs
+    if ino == CPU_ONLINE_INO { return Some(cpu_online_text().into_bytes()); }
+    if ino == CPU_PRESENT_INO { return Some(cpu_present_text().into_bytes()); }
+    if ino == CPU_POSSIBLE_INO { return Some(cpu_possible_text().into_bytes()); }
+    if ino == CPU_KERNEL_MAX_INO { return Some(cpu_kernel_max_text().into_bytes()); }
+    if let Some(idx) = cpu_entry_index(ino) {
+        let off = ino - cpu_entry_ino(idx);
+        match off {
+            CPU_ATTR_ONLINE => return Some(b"1\n".to_vec()),
+            CPU_TOPO_CORE_ID => return Some(format!("{}\n", idx).into_bytes()),
+            CPU_TOPO_PKG_ID => return Some(b"0\n".to_vec()),
+            _ => {}
+        }
     }
     let (kind, attr) = entry_attr(ino)?;
     if !unsafe { entry_exists(kind) } {
@@ -1177,9 +1245,13 @@ unsafe extern "C" fn op_lookup(
         return 0;
     }
     if dir_ino == DEVICES_DIR_INO {
-        /* M36：/sys/devices/virtual/<class>/<name> 让 udev 的 DEVPATH 可解析。 */
         if want == b"virtual" {
             unsafe { *out_ino = DEVICES_VIRTUAL_DIR_INO };
+            unsafe { *out_type = NODE_DIR };
+            return 0;
+        }
+        if want == b"system" {
+            unsafe { *out_ino = DEVICES_SYSTEM_DIR_INO };
             unsafe { *out_type = NODE_DIR };
             return 0;
         }
@@ -1191,6 +1263,46 @@ unsafe extern "C" fn op_lookup(
             }
             None => -2,
         };
+    }
+    if dir_ino == DEVICES_SYSTEM_DIR_INO {
+        if want == b"cpu" {
+            unsafe { *out_ino = DEVICES_SYSTEM_CPU_DIR_INO };
+            unsafe { *out_type = NODE_DIR };
+            return 0;
+        }
+        return -2;
+    }
+    if dir_ino == DEVICES_SYSTEM_CPU_DIR_INO {
+        match want {
+            b"online" => { unsafe { *out_ino = CPU_ONLINE_INO; *out_type = NODE_FILE; } return 0; }
+            b"present" => { unsafe { *out_ino = CPU_PRESENT_INO; *out_type = NODE_FILE; } return 0; }
+            b"possible" => { unsafe { *out_ino = CPU_POSSIBLE_INO; *out_type = NODE_FILE; } return 0; }
+            b"kernel_max" => { unsafe { *out_ino = CPU_KERNEL_MAX_INO; *out_type = NODE_FILE; } return 0; }
+            _ => {}
+        }
+        if let Some(idx) = parse_cpu_dir(want) {
+            unsafe { *out_ino = cpu_entry_ino(idx); *out_type = NODE_DIR; }
+            return 0;
+        }
+        return -2;
+    }
+    if let Some(idx) = cpu_entry_index(dir_ino) {
+        let off = dir_ino - cpu_entry_ino(idx);
+        if off == 0 {
+            return match want {
+                b"online" => { unsafe { *out_ino = cpu_attr_ino(idx, CPU_ATTR_ONLINE); *out_type = NODE_FILE; } 0 }
+                b"topology" => { unsafe { *out_ino = cpu_attr_ino(idx, CPU_TOPOLOGY_DIR); *out_type = NODE_DIR; } 0 }
+                _ => -2,
+            };
+        }
+        if off == CPU_TOPOLOGY_DIR {
+            return match want {
+                b"core_id" => { unsafe { *out_ino = cpu_attr_ino(idx, CPU_TOPO_CORE_ID); *out_type = NODE_FILE; } 0 }
+                b"physical_package_id" => { unsafe { *out_ino = cpu_attr_ino(idx, CPU_TOPO_PKG_ID); *out_type = NODE_FILE; } 0 }
+                _ => -2,
+            };
+        }
+        return -2;
     }
     if dir_ino == DEVICES_VIRTUAL_DIR_INO {
         for &(nm, child) in DEVICES_VIRTUAL_CHILDREN {
@@ -1332,6 +1444,45 @@ unsafe extern "C" fn op_getattr(_sb: *mut Superblock, ino: u64, out: *mut Attr) 
     }
     if ino == DEVICES_VIRTUAL_DIR_INO {
         unsafe { fill_dir_attr(ino, out, 2 + DEVICES_VIRTUAL_CHILDREN.len() as u64) };
+        return 0;
+    }
+    if ino == DEVICES_SYSTEM_DIR_INO {
+        unsafe { fill_dir_attr(ino, out, 3) };
+        return 0;
+    }
+    if ino == DEVICES_SYSTEM_CPU_DIR_INO {
+        unsafe { fill_dir_attr(ino, out, 2 + 4 + cpu_count() as u64) };
+        return 0;
+    }
+    if ino == CPU_ONLINE_INO || ino == CPU_PRESENT_INO || ino == CPU_POSSIBLE_INO || ino == CPU_KERNEL_MAX_INO {
+        let content = match unsafe { file_content(ino) } { Some(c)=>c, None=>return -2 };
+        unsafe {
+            (*out).ino = ino;
+            (*out).typ = NODE_FILE;
+            (*out).mode = 0o444;
+            (*out).size = content.len() as u64;
+            (*out).nlink = 1;
+        }
+        return 0;
+    }
+    if let Some(idx) = cpu_entry_index(ino) {
+        let off = ino - cpu_entry_ino(idx);
+        if off == 0 {
+            unsafe { fill_dir_attr(ino, out, 4) };
+            return 0;
+        }
+        if off == CPU_TOPOLOGY_DIR {
+            unsafe { fill_dir_attr(ino, out, 4) };
+            return 0;
+        }
+        let content = match unsafe { file_content(ino) } { Some(c)=>c, None=>return -2 };
+        unsafe {
+            (*out).ino = ino;
+            (*out).typ = NODE_FILE;
+            (*out).mode = 0o444;
+            (*out).size = content.len() as u64;
+            (*out).nlink = 1;
+        }
         return 0;
     }
     if ino == DEVICES_VIRTUAL_TTY_DIR_INO
@@ -1483,9 +1634,12 @@ unsafe extern "C" fn op_read(
         || ino == DEVICES_VIRTUAL_BLOCK_DIR_INO
         || ino == DEVICES_VIRTUAL_NET_DIR_INO
         || ino == DEVICES_VIRTUAL_INPUT_DIR_INO
+        || ino == DEVICES_SYSTEM_DIR_INO
+        || ino == DEVICES_SYSTEM_CPU_DIR_INO
         || static_dir_children(ino).is_some()
         || class_dir_name(ino).is_some()
         || entry_dir(ino).is_some()
+        || (cpu_entry_index(ino).is_some() && { let off = ino - cpu_entry_ino(cpu_entry_index(ino).unwrap()); off == 0 || off == CPU_TOPOLOGY_DIR })
     {
         return -21; // EISDIR
     }
@@ -1588,18 +1742,12 @@ unsafe extern "C" fn op_readdir(
     }
     if ino == DEVICES_DIR_INO {
         if index == 0 {
-            return unsafe {
-                put_dirent(
-                    name_out,
-                    b"virtual",
-                    out_ino,
-                    out_type,
-                    DEVICES_VIRTUAL_DIR_INO,
-                    NODE_DIR,
-                )
-            };
+            return unsafe { put_dirent(name_out, b"virtual", out_ino, out_type, DEVICES_VIRTUAL_DIR_INO, NODE_DIR) };
         }
-        let i = index - 1;
+        if index == 1 {
+            return unsafe { put_dirent(name_out, b"system", out_ino, out_type, DEVICES_SYSTEM_DIR_INO, NODE_DIR) };
+        }
+        let i = index - 2;
         let count = unsafe { wenkernel_device_count() } as u64;
         if i >= count {
             return 1;
@@ -1617,6 +1765,50 @@ unsafe extern "C" fn op_readdir(
             DEV_ENTRY_BASE + i * ENTRY_STRIDE,
             NODE_DIR,
         );
+    }
+    if ino == DEVICES_SYSTEM_DIR_INO {
+        if index == 0 {
+            return unsafe { put_dirent(name_out, b"cpu", out_ino, out_type, DEVICES_SYSTEM_CPU_DIR_INO, NODE_DIR) };
+        }
+        return 1;
+    }
+    if ino == DEVICES_SYSTEM_CPU_DIR_INO {
+        let names: [(&[u8], u64, u32); 4] = [
+            (b"online", CPU_ONLINE_INO, NODE_FILE),
+            (b"present", CPU_PRESENT_INO, NODE_FILE),
+            (b"possible", CPU_POSSIBLE_INO, NODE_FILE),
+            (b"kernel_max", CPU_KERNEL_MAX_INO, NODE_FILE),
+        ];
+        if (index as usize) < names.len() {
+            let (nm, cino, typ) = names[index as usize];
+            return unsafe { put_dirent(name_out, nm, out_ino, out_type, cino, typ) };
+        }
+        let cpu_idx = index as usize - names.len();
+        if cpu_idx < cpu_count() {
+            let nm = cpu_dir_name(cpu_idx);
+            return put_u64_dirent(name_out, &nm, out_ino, out_type, cpu_entry_ino(cpu_idx), NODE_DIR);
+        }
+        return 1;
+    }
+    if let Some(idx) = cpu_entry_index(ino) {
+        let off = ino - cpu_entry_ino(idx);
+        if off == 0 {
+            let ent = match index {
+                0 => (&b"online"[..], cpu_attr_ino(idx, CPU_ATTR_ONLINE), NODE_FILE),
+                1 => (&b"topology"[..], cpu_attr_ino(idx, CPU_TOPOLOGY_DIR), NODE_DIR),
+                _ => return 1,
+            };
+            return unsafe { put_dirent(name_out, ent.0, out_ino, out_type, ent.1, ent.2) };
+        }
+        if off == CPU_TOPOLOGY_DIR {
+            let ent = match index {
+                0 => (&b"core_id"[..], cpu_attr_ino(idx, CPU_TOPO_CORE_ID), NODE_FILE),
+                1 => (&b"physical_package_id"[..], cpu_attr_ino(idx, CPU_TOPO_PKG_ID), NODE_FILE),
+                _ => return 1,
+            };
+            return unsafe { put_dirent(name_out, ent.0, out_ino, out_type, ent.1, ent.2) };
+        }
+        return 1;
     }
     if ino == DEVICES_VIRTUAL_DIR_INO {
         if (index as usize) < DEVICES_VIRTUAL_CHILDREN.len() {

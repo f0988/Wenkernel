@@ -988,6 +988,7 @@ unsafe extern "C" {
         name: *mut u8,
         name_len: u32,
     ) -> i64;
+    fn wenkernel_proc_pid_at(index: u32) -> i64;
     fn wenkernel_uspace_execve(
         path: *const u8,
         argv: *const *const u8,
@@ -8993,7 +8994,18 @@ fn sys_sysinfo(buf: u64) -> i64 {
     let free = unsafe { wenkernel_pmm_free_bytes() };
     b[32..40].copy_from_slice(&total.to_ne_bytes());
     b[40..48].copy_from_slice(&free.to_ne_bytes());
-    let procs: u16 = 1; // 无任务计数桥，填 1
+    let procs: u16 = {
+        let mut n: u16 = 0;
+        let mut i: u32 = 0;
+        loop {
+            let g = unsafe { wenkernel_proc_pid_at(i) };
+            if g <= 0 { break; }
+            n = n.saturating_add(1);
+            i += 1;
+            if i > 4096 { break; }
+        }
+        if n == 0 { 1 } else { n }
+    };
     /* x86_64 struct sysinfo 字段偏移：procs 在 80（8 字节对齐前有 pad），
      * mem_unit 在 104（totalhigh 88 / freehigh 96 各 8 字节之后）。
      * 此前误写到 72/92，覆盖了 freeswap/totalhigh，mem_unit 读出来是 0，
@@ -12903,7 +12915,12 @@ fn sys_uname(buf: u64) -> i64 {
         return -EFAULT;
     }
     const FIELDS: [&[u8]; 6] = [
-        b"wenkernel", b"wenkernel", b"6.6.0-wenkernel", b"#1 SMP", b"x86_64", b"(none)",
+        b"Linux",
+        b"wenkernel",
+        b"7.2.0-wenkernel",
+        b"#1 SMP PREEMPT_DYNAMIC WenKernel 1.0.0",
+        b"x86_64",
+        b"(none)",
     ];
     let mut u = [0u8; 390];
     for (i, f) in FIELDS.iter().enumerate() {

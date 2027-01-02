@@ -20,6 +20,12 @@ unsigned long long s_tsc_hz = 0;
  * 已经是几万亿），不减基线的话启动瞬间的墙钟就会跳到几天后。 */
 unsigned long long s_tsc_base = 0;
 
+volatile unsigned long long s_cpu_user_ticks = 0;
+volatile unsigned long long s_cpu_system_ticks = 0;
+volatile unsigned long long s_cpu_idle_ticks = 0;
+volatile unsigned long long s_cpu_irq_ticks = 0;
+volatile unsigned long long s_context_switches = 0;
+
 /* CPUID 8000_0007H:EDX bit8 = invariant TSC：频率不随 P-state/深度睡眠变化，
  * 只有这种 TSC 才能当墙钟用。裸机上没有这一位就回退滴答（笔记本变频会把
  * 墙钟拉歪）；虚拟机里 TSC 由 VMM 提供，恒定速率，hypervisor 位（CPUID.1:
@@ -153,6 +159,40 @@ extern "C" unsigned long long wenkernel_timer_frequency() {
 
 extern "C" long long wenkernel_rtc_boot_epoch() {
     return rtc_boot_epoch();
+}
+
+extern "C" void wenkernel_time_account_tick(int is_user, int is_idle) {
+    if (is_idle) {
+        wenkernel::time::s_cpu_idle_ticks = wenkernel::time::s_cpu_idle_ticks + 1;
+    } else if (is_user) {
+        wenkernel::time::s_cpu_user_ticks = wenkernel::time::s_cpu_user_ticks + 1;
+    } else {
+        wenkernel::time::s_cpu_system_ticks = wenkernel::time::s_cpu_system_ticks + 1;
+    }
+}
+
+extern "C" void wenkernel_time_account_context_switch(void) {
+    wenkernel::time::s_context_switches = wenkernel::time::s_context_switches + 1;
+}
+
+extern "C" void wenkernel_time_cpu_stats(unsigned long long* user,
+                                         unsigned long long* nice,
+                                         unsigned long long* system,
+                                         unsigned long long* idle,
+                                         unsigned long long* iowait,
+                                         unsigned long long* irq,
+                                         unsigned long long* softirq,
+                                         unsigned long long* steal,
+                                         unsigned long long* ctxt) {
+    if (user) *user = wenkernel::time::s_cpu_user_ticks;
+    if (nice) *nice = 0;
+    if (system) *system = wenkernel::time::s_cpu_system_ticks;
+    if (idle) *idle = wenkernel::time::s_cpu_idle_ticks;
+    if (iowait) *iowait = 0;
+    if (irq) *irq = wenkernel::time::s_cpu_irq_ticks;
+    if (softirq) *softirq = 0;
+    if (steal) *steal = 0;
+    if (ctxt) *ctxt = wenkernel::time::s_context_switches;
 }
 
 /* M26：单调时钟纳秒值。优先 TSC（亚微秒分辨率），未标定时回退到滴答换算

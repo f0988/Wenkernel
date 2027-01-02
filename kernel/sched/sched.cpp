@@ -31,6 +31,7 @@
 namespace wenkernel::sched {
 
 extern "C" void __switch_to(Task* prev, Task* next);
+extern "C" void wenkernel_time_account_context_switch(void);
 /* M12：cgroup CPU 带宽（kernel/cgroup/cgroup.cpp 实现）。timer_tick 在每个
  * 时钟滴答推进周期边界并解除节流；sched_tick 给当前任务记 tick。 */
 extern "C" void wenkernel_cgroup_timer_tick();
@@ -349,6 +350,7 @@ void schedule() {
     /* M9.3：任务切换前保存 prev 的 x87/SSE live 状态并恢复 next 的槽。 */
     wenkernel::arch::fpu::switch_tasks(prev, next);
 
+    wenkernel_time_account_context_switch();
     __switch_to(prev, next);
 
     /* 该任务（next）被调度进来后从这里继续；此时 prev 已交出本 CPU，

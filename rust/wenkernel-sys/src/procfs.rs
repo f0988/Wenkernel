@@ -116,6 +116,28 @@ unsafe extern "C" {
     fn wenkernel_vfs_lstat(path: *const u8, out: *mut Attr) -> i32;
     fn wenkernel_uptime_ticks() -> u64;
     fn wenkernel_timer_frequency() -> u64;
+    fn wenkernel_rtc_boot_epoch() -> i64;
+    fn wenkernel_cpu_count() -> u32;
+    fn wenkernel_cpuinfo_ids(
+        vendor0: *mut u32,
+        vendor1: *mut u32,
+        vendor2: *mut u32,
+        family: *mut u32,
+        model: *mut u32,
+        stepping: *mut u32,
+    );
+    fn wenkernel_cpuinfo_brand(buf: *mut u8, bufsz: u32) -> u32;
+    fn wenkernel_time_cpu_stats(
+        user: *mut u64,
+        nice: *mut u64,
+        system: *mut u64,
+        idle: *mut u64,
+        iowait: *mut u64,
+        irq: *mut u64,
+        softirq: *mut u64,
+        steal: *mut u64,
+        ctxt: *mut u64,
+    );
     fn wenkernel_pmm_total_bytes() -> u64;
     fn wenkernel_pagecache_stats(
         pages: *mut u64,
@@ -291,6 +313,9 @@ static FILES: &[&[u8]] = &[
     b"cmdline",
     /* M21：/proc/locks（filelock 锁表现状）。追加在末尾，保持既有 inode 不变。 */
     b"locks",
+    /* fastfetch/常用工具兼容：追加在末尾，保持既有 inode 不变。 */
+    b"loadavg",
+    b"stat",
 ];
 
 /* ------------------------------------------------------------------ *
@@ -409,7 +434,7 @@ const SYSCTL_NODES: &[SysctlNode] = &[
     SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"modprobe", kind: SysctlKind::Str, writable: true, default: b"/sbin/modprobe\n", live: SysctlLive::None },
     /* M36：systemd 启动早期会读的只读 kernel 节点（缺失时 open 返回 -ENOENT，
      * systemd 只能回退或打警告）。 */
-    SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"osrelease", kind: SysctlKind::Str, writable: false, default: b"6.6.0-wenkernel\n", live: SysctlLive::None },
+    SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"osrelease", kind: SysctlKind::Str, writable: false, default: b"7.2.0-wenkernel\n", live: SysctlLive::None },
     SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"version", kind: SysctlKind::Str, writable: false, default: b"#1 SMP\n", live: SysctlLive::None },
     SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"printk_devkmsg", kind: SysctlKind::Str, writable: true, default: b"ratelimit\n", live: SysctlLive::None },
     SysctlNode { parent: SYS_KERNEL_DIR_INO, name: b"cap_last_cap", kind: SysctlKind::Int, writable: false, default: b"40\n", live: SysctlLive::None },
@@ -762,13 +787,45 @@ fn file_index(ino: u64) -> Option<usize> {
     }
 }
 
+unsafe fn proc_task_counts() -> (u32, u32, u32) {
+    /* (total, running, blocked) 基于真实任务表快照。 */
+    let mut total = 0u32;
+    let mut running = 0u32;
+    let mut blocked = 0u32;
+    let mut i = 0u32;
+    loop {
+        let g = wenkernel_proc_pid_at(i);
+        if g <= 0 {
+            break;
+        }
+        let mut st: u8 = 0;
+        if wenkernel_proc_task_state(g as u32, &mut st) == 0 {
+            total += 1;
+            match st as char {
+                'R' => running += 1,
+                'D' | 'S' => blocked += 1,
+                _ => {}
+            }
+        }
+        i += 1;
+        if i > 4096 {
+            break;
+        }
+    }
+    if total == 0 {
+        total = 1;
+        running = 1;
+    }
+    (total, running, blocked)
+}
+
 /// 生成指定文件的当前内容。
 fn content(ino: u64) -> Option<Vec<u8>> {
     let i = file_index(ino)?;
     let mut s = String::new();
     match FILES[i] {
         b"version" => {
-            let _ = s.push_str("WenKernel 6.6.0-wenkernel (wenkernel@wenkernel) #1 SMP x86_64\n");
+            let _ = s.push_str("Linux version 7.2.0-wenkernel (wenkernel@wenkernel) (gcc) #1 SMP PREEMPT_DYNAMIC WenKernel 1.0.0 x86_64\n");
         }
         b"cmdline" => {
             let p = unsafe { wenkernel_kernel_cmdline() };
@@ -837,21 +894,100 @@ fn content(ino: u64) -> Option<Vec<u8>> {
                 );
             }
             let _ = (huge_pages, huge_collapsed, huge_skipped);
+            let cached = pages * 4;
+            let available = free.saturating_add(cached);
             let _ = write!(
                 s,
-                "MemTotal:     {:>10} kB\nMemFree:      {:>10} kB\nMemAvailable: {:>10} kB\n\
-                 Cached:       {:>10} kB\nDirty:        {:>10} kB\n\
-                 AnonHugePages: {:>9} kB\n\
-                 KsmPages:     {:>10}\nKsmMerged:    {:>10}\nKsmSaved:     {:>10} kB\n",
+                "MemTotal:       {:>8} kB\n\
+MemFree:        {:>8} kB\n\
+MemAvailable:   {:>8} kB\n\
+Buffers:        {:>8} kB\n\
+Cached:         {:>8} kB\n\
+SwapCached:     {:>8} kB\n\
+Active:         {:>8} kB\n\
+Inactive:       {:>8} kB\n\
+Active(anon):   {:>8} kB\n\
+Inactive(anon): {:>8} kB\n\
+Active(file):   {:>8} kB\n\
+Inactive(file): {:>8} kB\n\
+Unevictable:    {:>8} kB\n\
+Mlocked:        {:>8} kB\n\
+SwapTotal:      {:>8} kB\n\
+SwapFree:       {:>8} kB\n\
+Dirty:          {:>8} kB\n\
+Writeback:      {:>8} kB\n\
+AnonPages:      {:>8} kB\n\
+Mapped:         {:>8} kB\n\
+Shmem:          {:>8} kB\n\
+KReclaimable:   {:>8} kB\n\
+Slab:           {:>8} kB\n\
+SReclaimable:   {:>8} kB\n\
+SUnreclaim:     {:>8} kB\n\
+KernelStack:    {:>8} kB\n\
+PageTables:     {:>8} kB\n\
+NFS_Unstable:   {:>8} kB\n\
+Bounce:         {:>8} kB\n\
+WritebackTmp:   {:>8} kB\n\
+CommitLimit:    {:>8} kB\n\
+Committed_AS:   {:>8} kB\n\
+VmallocTotal:   {:>8} kB\n\
+VmallocUsed:    {:>8} kB\n\
+VmallocChunk:   {:>8} kB\n\
+Percpu:         {:>8} kB\n\
+AnonHugePages:  {:>8} kB\n\
+ShmemHugePages: {:>8} kB\n\
+ShmemPmdMapped: {:>8} kB\n\
+HugePages_Total:{:>8}\n\
+HugePages_Free: {:>8}\n\
+HugePages_Rsvd: {:>8}\n\
+HugePages_Surp: {:>8}\n\
+Hugepagesize:   {:>8} kB\n\
+Hugetlb:        {:>8} kB\n",
                 total,
                 free,
-                free,
-                pages * 4,
+                available,
+                0u64, // Buffers
+                cached,
+                0u64, // SwapCached
+                0u64, // Active
+                cached, // Inactive(approx)
+                0u64,
+                0u64,
+                0u64,
+                cached,
+                0u64,
+                0u64,
+                0u64, // SwapTotal
+                0u64, // SwapFree
                 dirty * 4,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                available / 2,
+                0u64,
+                0u64, // VmallocTotal (not tracked)
+                0u64,
+                0u64,
+                0u64,
                 huge_bytes / 1024,
-                ksm_sharing,
-                ksm_merged,
-                ksm_saved / 1024
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                0u64,
+                2048u64,
+                0u64,
             );
         }
         b"mounts" => {
@@ -860,9 +996,47 @@ fn content(ino: u64) -> Option<Vec<u8>> {
             );
         }
         b"cpuinfo" => {
-            let _ = s.push_str(
-                "processor\t: 0\nvendor_id\t: WenKernel\nmodel name\t: WenKernel Virtual CPU\n\n",
-            );
+            let mut v0 = 0u32;
+            let mut v1 = 0u32;
+            let mut v2 = 0u32;
+            let mut family = 0u32;
+            let mut model = 0u32;
+            let mut stepping = 0u32;
+            unsafe { wenkernel_cpuinfo_ids(&mut v0, &mut v1, &mut v2, &mut family, &mut model, &mut stepping); }
+            let mut vendor = [0u8; 13];
+            vendor[0..4].copy_from_slice(&v0.to_le_bytes());
+            vendor[4..8].copy_from_slice(&v1.to_le_bytes());
+            vendor[8..12].copy_from_slice(&v2.to_le_bytes());
+            let vendor_len = vendor[..12].iter().position(|&b| b == 0).unwrap_or(12);
+            let vendor_str = core::str::from_utf8(&vendor[..vendor_len]).unwrap_or("Unknown");
+            let mut brand = [0u8; 64];
+            let brand_len = unsafe { wenkernel_cpuinfo_brand(brand.as_mut_ptr(), brand.len() as u32) } as usize;
+            let brand_str = if brand_len > 0 {
+                core::str::from_utf8(&brand[..brand_len]).unwrap_or("WenKernel CPU")
+            } else {
+                "WenKernel CPU"
+            };
+            let cpu_count = unsafe { wenkernel_cpu_count() }.max(1);
+            for cpu in 0..cpu_count {
+                let _ = write!(
+                    s,
+                    "processor\t: {cpu}\n\
+                     vendor_id\t: {vendor_str}\n\
+                     cpu family\t: {family}\n\
+                     model\t\t: {model}\n\
+                     model name\t: {brand_str}\n\
+                     stepping\t: {stepping}\n\
+                     cpu cores\t: {cpu_count}\n\
+                     siblings\t: {cpu_count}\n\
+                     physical id\t: 0\n\
+                     core id\t\t: {cpu}\n\
+                     apicid\t\t: {cpu}\n\
+                     initial apicid\t: {cpu}\n\
+                     fpu\t\t: yes\n\
+                     flags\t\t: fpu de tsc msr pae cx8 apic sep pge cmov clflush mmx fxsr sse sse2 syscall nx lm rep_good nopl\n\
+                     address sizes\t: 48 bits physical, 48 bits virtual\n\n"
+                );
+            }
         }
         b"filesystems" => {
             /* Linux 的 /proc/filesystems：每行 "nodev\t<type>"（无块设备）或
@@ -878,6 +1052,83 @@ fn content(ino: u64) -> Option<Vec<u8>> {
                  \text2\n\text3\n\text4\n\tvfat\n\tmsdos\n\tsquashfs\n\terofs\n\
                  \tbtrfs\n\tf2fs\n\txfs\n",
             );
+        }
+        b"loadavg" => {
+            let (total, running, _blocked) = unsafe { proc_task_counts() };
+            let runnable = if running == 0 { 1 } else { running };
+            let load = (runnable as f32) / 1.0;
+            /* 无长期采样器时使用当前可运行任务数作为瞬时 loadavg（真实任务状态）。 */
+            let _ = write!(
+                s,
+                "{:.2} {:.2} {:.2} {}/{} 1\n",
+                load.min(99.0),
+                load.min(99.0),
+                load.min(99.0),
+                runnable,
+                total
+            );
+        }
+        b"stat" => {
+            let hz = unsafe { wenkernel_timer_frequency() };
+            let mut user = 0u64;
+            let mut nice = 0u64;
+            let mut system = 0u64;
+            let mut idle = 0u64;
+            let mut iowait = 0u64;
+            let mut irq = 0u64;
+            let mut softirq = 0u64;
+            let mut steal = 0u64;
+            let mut ctxt = 0u64;
+            unsafe {
+                wenkernel_time_cpu_stats(
+                    &mut user,
+                    &mut nice,
+                    &mut system,
+                    &mut idle,
+                    &mut iowait,
+                    &mut irq,
+                    &mut softirq,
+                    &mut steal,
+                    &mut ctxt,
+                );
+            }
+            /* 内核计数按 timer tick（hz）记录；/proc/stat 使用 USER_HZ(100)。 */
+            let scale = |v: u64| -> u64 {
+                if hz == 0 { v } else { v.saturating_mul(100) / hz }
+            };
+            let (user, nice, system, idle, iowait, irq, softirq, steal) = (
+                scale(user),
+                scale(nice),
+                scale(system),
+                scale(idle),
+                scale(iowait),
+                scale(irq),
+                scale(softirq),
+                scale(steal),
+            );
+            let (total_tasks, running, blocked) = unsafe { proc_task_counts() };
+            let _ = write!(
+                s,
+                "cpu  {} {} {} {} {} {} {} {} 0 0\n",
+                user, nice, system, idle, iowait, irq, softirq, steal
+            );
+            let cpu_count = unsafe { wenkernel_cpu_count() }.max(1);
+            for cpu in 0..cpu_count {
+                if cpu == 0 {
+                    let _ = write!(
+                        s,
+                        "cpu{} {} {} {} {} {} {} {} {} 0 0\n",
+                        cpu, user, nice, system, idle, iowait, irq, softirq, steal
+                    );
+                } else {
+                    let _ = write!(s, "cpu{} 0 0 0 0 0 0 0 0 0 0\n", cpu);
+                }
+            }
+            let _ = write!(s, "intr 0\nctxt {}\n", ctxt);
+            let btime = unsafe { wenkernel_rtc_boot_epoch() };
+            let btime = if btime > 0 { btime as u64 } else { 0 };
+            let _ = write!(s, "btime {}\n", btime);
+            let _ = write!(s, "processes {}\nprocs_running {}\nprocs_blocked {}\n", total_tasks, running, blocked);
         }
         b"modules" => {
             /* M29：Linux /proc/modules 布局：
